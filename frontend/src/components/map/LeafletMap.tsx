@@ -35,13 +35,15 @@ type Props = {
   /** Поверхности, не совпавшие с поиском — показываются приглушёнными. */
   dimmedIds: ReadonlySet<string>;
   onSelect: (id: string) => void;
+  /** Кнопка «Все объявления» в попапе (по умолчанию — как выбор маркера). */
+  onShowAds?: (id: string) => void;
   /** "minLng,minLat,maxLng,maxLat" — область, для которой нужны маркеры. */
   onAreaChange: (bbox: string) => void;
   /** Начальная точка (например, поверхность из ссылки) — тогда геолокация при открытии не запрашивается. */
   focus?: Focus;
 };
 
-export default function LeafletMap({ locations, selectedId, dimmedIds, onSelect, onAreaChange, focus }: Props) {
+export default function LeafletMap({ locations, selectedId, dimmedIds, onSelect, onShowAds, onAreaChange, focus }: Props) {
   const [user, setUser] = useState<UserPos | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [map, setMap] = useState<L.Map | null>(null);
@@ -67,8 +69,9 @@ export default function LeafletMap({ locations, selectedId, dimmedIds, onSelect,
       />
       <ZoomControl position="topright" />
       <AreaWatcher onAreaChange={onAreaChange} />
+      <SizeWatcher />
       {!focus && <InitialLocate onLocated={setUser} onNotice={setNotice} />}
-      <ClusterLayer locations={locations} selectedId={selectedId} dimmedIds={dimmedIds} onSelect={onSelect} />
+      <ClusterLayer locations={locations} selectedId={selectedId} dimmedIds={dimmedIds} onSelect={onSelect} onShowAds={onShowAds} />
       {user && (
         <>
           {user.accuracy > 0 && <Circle center={[user.lat, user.lng]} radius={user.accuracy} pathOptions={{ color: "#16a34a", weight: 1, fillOpacity: 0.12 }} />}
@@ -78,7 +81,7 @@ export default function LeafletMap({ locations, selectedId, dimmedIds, onSelect,
     </MapContainer>
       {map && <LocateButton map={map} onLocated={setUser} onNotice={setNotice} />}
       {notice && (
-        <div className="absolute inset-x-3 top-3 z-[1000] mx-auto flex max-w-md items-start gap-2 rounded-control bg-white/95 px-3 py-2.5 text-sm font-semibold text-ink-900 shadow-lift sm:right-auto sm:mx-0 sm:mr-16" role="status">
+        <div className="absolute inset-x-3 top-3 z-[1000] mx-auto flex max-w-md items-start gap-2 rounded-control bg-surface/95 px-3 py-2.5 text-sm font-semibold text-ink-900 shadow-lift sm:right-auto sm:mx-0 sm:mr-16" role="status">
           <span className="flex-1">{notice}</span>
           <button type="button" onClick={() => setNotice(null)} aria-label="Закрыть" className="text-ink-400 hover:text-ink-900">
             <Icon name="x" size={16} />
@@ -177,7 +180,7 @@ function LocateButton({ map, onLocated, onNotice }: { map: L.Map; onLocated: (p:
         disabled={busy}
         aria-label="Показать моё местоположение"
         title="Моё местоположение"
-        className="absolute right-3 top-1/2 z-[1000] grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-ink-200 bg-white text-brand-700 shadow-lift transition-colors hover:bg-brand-50 disabled:text-ink-400"
+        className="absolute right-3 top-1/2 z-[1000] grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-ink-200 bg-surface text-brand-700 shadow-lift transition-colors hover:bg-brand-50 disabled:text-ink-400"
       >
         <Icon name="crosshair" size={22} className={busy ? "animate-pulse" : undefined} />
       </button>
@@ -232,14 +235,35 @@ function popupContent(l: MapLocation, onShowAds: () => void) {
   return root;
 }
 
-function ClusterLayer({ locations, selectedId, dimmedIds, onSelect }: Pick<Props, "locations" | "selectedId" | "dimmedIds" | "onSelect">) {
+/** Размер контейнера меняется без resize окна (полноэкранный режим, поворот) — Leaflet нужно пересчитать вид. */
+function SizeWatcher() {
+  const map = useMap();
+  useEffect(() => {
+    const box = map.getContainer();
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+    });
+    ro.observe(box);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [map]);
+  return null;
+}
+
+function ClusterLayer({ locations, selectedId, dimmedIds, onSelect, onShowAds }: Pick<Props, "locations" | "selectedId" | "dimmedIds" | "onSelect" | "onShowAds">) {
   const map = useMap();
   const groupRef = useRef<L.MarkerClusterGroup | null>(null);
   const markers = useRef(new Map<string, { marker: L.Marker; loc: MapLocation }>());
   const selectRef = useRef(onSelect);
+  const showAdsRef = useRef(onShowAds);
   const selectedRef = useRef(selectedId);
   useEffect(() => {
     selectRef.current = onSelect;
+    showAdsRef.current = onShowAds;
     selectedRef.current = selectedId;
   });
 
@@ -276,7 +300,7 @@ function ClusterLayer({ locations, selectedId, dimmedIds, onSelect }: Pick<Props
         keyboard: true,
         count: l.activeAdvertisementsCount,
       } as L.MarkerOptions & { count: number });
-      marker.bindPopup(() => popupContent(l, () => selectRef.current(l.locationId)), { minWidth: 220, maxWidth: 280 });
+      marker.bindPopup(() => popupContent(l, () => (showAdsRef.current ?? selectRef.current)(l.locationId)), { minWidth: 220, maxWidth: 280 });
       marker.on("click", () => selectRef.current(l.locationId));
       markers.current.set(l.locationId, { marker, loc: l });
       return marker;

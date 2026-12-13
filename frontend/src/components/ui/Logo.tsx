@@ -12,7 +12,7 @@ export function Logo({ inverse = false, className }: { inverse?: boolean; classN
         <path d="M15.3 13.6h3.4M15.3 15.8h2.2" stroke="#ffc93d" strokeWidth="1" strokeLinecap="round" />
       </svg>
       <span className={cn("text-xl font-extrabold tracking-tight", inverse ? "text-white" : "text-ink-900")}>
-        Tez<span className={inverse ? "text-signal-400" : "text-brand-600"}>Elon</span>
+        Tez<span className={inverse ? "text-signal-400" : "text-brand-700"}>Elon</span>
       </span>
     </Link>
   );

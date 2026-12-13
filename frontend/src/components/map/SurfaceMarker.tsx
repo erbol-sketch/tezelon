@@ -46,7 +46,7 @@ export function SurfaceMarker({
         {count}
         <span className={cn("absolute -bottom-[7px] left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-b-[3px] border-r-[3px] border-white", fill)} />
       </span>
-      <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-ink-900 px-2 py-1 text-xs font-semibold text-white group-hover:block group-focus-visible:block">
+      <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-night px-2 py-1 text-xs font-semibold text-white group-hover:block group-focus-visible:block">
         {name}
       </span>
     </button>
@@ -62,7 +62,7 @@ export const LOAD_LEGEND: Array<{ color: MarkerColor; label: string }> = [
 
 export function MarkerLegend({ className }: { className?: string }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-white/95 px-3 py-2 text-xs font-semibold text-ink-700 shadow-card", className)}>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-surface/95 px-3 py-2 text-xs font-semibold text-ink-700 shadow-card", className)}>
       <span className="text-ink-500">Объявлений на поверхности:</span>
       {LOAD_LEGEND.map((l) => (
         <span key={l.color} className="inline-flex items-center gap-1">

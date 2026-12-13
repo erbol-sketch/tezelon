@@ -23,7 +23,7 @@ export async function MapTeaser() {
   const project = makeProjector(locations.map((l) => l.coordinates.coordinates));
 
   return (
-    <section className="grid overflow-hidden rounded-card border border-ink-200 bg-white shadow-card md:grid-cols-[1fr_1.3fr]">
+    <section className="grid overflow-hidden rounded-card border border-ink-200 bg-surface shadow-card md:grid-cols-[1fr_1.3fr]">
       <div className="flex flex-col justify-center gap-4 p-5 sm:p-6 lg:p-8">
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
           <Icon name="pin" size={14} /> Объявления на карте

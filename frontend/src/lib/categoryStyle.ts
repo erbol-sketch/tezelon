@@ -1,11 +1,11 @@
 /** Цветовая подпись категорий (фон постера и акцент иконки). */
 export const CATEGORY_TINT: Record<string, { surface: string; accent: string }> = {
   services: { surface: "bg-brand-100", accent: "text-brand-700" },
-  jobs: { surface: "bg-[#e4f4ec]", accent: "text-[#0b6b5c]" },
+  jobs: { surface: "bg-tint-jobs", accent: "text-tint-jobs-fg" },
   "real-estate": { surface: "bg-[#e8efe9]", accent: "text-ink-700" },
-  "buy-and-sell": { surface: "bg-signal-100", accent: "text-[#9a6b00]" },
-  education: { surface: "bg-[#dff1f7]", accent: "text-[#0b6f8f]" },
-  transport: { surface: "bg-[#fde6d6]", accent: "text-[#b5520a]" },
+  "buy-and-sell": { surface: "bg-tint-sell", accent: "text-tint-sell-fg" },
+  education: { surface: "bg-tint-edu", accent: "text-tint-edu-fg" },
+  transport: { surface: "bg-tint-transport", accent: "text-tint-transport-fg" },
   other: { surface: "bg-ink-100", accent: "text-ink-700" },
 };
 

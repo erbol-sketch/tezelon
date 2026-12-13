@@ -37,7 +37,7 @@ export function AdDetailView({ ad }: { ad: Advertisement }) {
       </nav>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <article className="relative overflow-hidden rounded-card border border-ink-200 bg-white shadow-card">
+        <article className="relative overflow-hidden rounded-card border border-ink-200 bg-surface shadow-card">
           <AdPoster ad={ad} large priority className="aspect-[16/9]" />
           <FavoriteButton adId={ad._id} className="absolute right-3 top-3" />
           <div className="p-5 sm:p-6">
@@ -67,10 +67,10 @@ export function AdDetailView({ ad }: { ad: Advertisement }) {
 
         <aside className="space-y-4">
           {ad.location && (
-            <div className="overflow-hidden rounded-card border border-ink-200 bg-white shadow-card">
+            <div className="overflow-hidden rounded-card border border-ink-200 bg-surface shadow-card">
               <div className="relative h-44">
                 <CityMap />
-                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full text-brand-600">
+                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full text-brand-700">
                   <Icon name="pin" size={36} strokeWidth={2.5} className="fill-signal-400" />
                 </span>
               </div>
@@ -84,7 +84,7 @@ export function AdDetailView({ ad }: { ad: Advertisement }) {
               </div>
             </div>
           )}
-          <div className="rounded-card border border-ink-200 bg-white p-4 text-sm text-ink-500 shadow-card">
+          <div className="rounded-card border border-ink-200 bg-surface p-4 text-sm text-ink-500 shadow-card">
             <p className="flex gap-2">
               <Icon name="camera" size={18} className="shrink-0 text-ink-400" />
               Снимок поверхности сделан камерой приложения. Координаты сообщает устройство автора; они сверяются с адресом поверхности.

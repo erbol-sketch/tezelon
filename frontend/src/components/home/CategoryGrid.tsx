@@ -15,7 +15,7 @@ export function CategoryGrid() {
           <li key={c.slug}>
             <Link
               href={`/map?category=${c.slug}`}
-              className="flex h-full flex-col gap-3 rounded-card border border-ink-200 bg-white p-4 shadow-card transition hover:border-brand-200 hover:shadow-lift"
+              className="flex h-full flex-col gap-3 rounded-card border border-ink-200 bg-surface p-4 shadow-card transition hover:border-brand-200 hover:shadow-lift"
             >
               <span className={cn("grid h-11 w-11 place-items-center rounded-control", tint.surface, tint.accent)}>
                 <Icon name={c.icon} size={22} />

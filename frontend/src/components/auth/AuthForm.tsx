@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 
 export type AuthMode = "login" | "register";
 
-const FIELD = "h-11 w-full rounded-control border border-ink-200 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none";
+const FIELD = "h-11 w-full rounded-control border border-ink-200 bg-surface px-3 text-sm focus:border-brand-500 focus:outline-none";
 
 /** Вход (POST /auth/login) и регистрация (POST /auth/register). */
 export function AuthForm({ initialMode = "login", onSuccess }: { initialMode?: AuthMode; onSuccess?: () => void }) {
@@ -57,7 +57,7 @@ export function AuthForm({ initialMode = "login", onSuccess }: { initialMode?: A
               setMode(m);
               setError(null);
             }}
-            className={cn("h-9 rounded-md text-sm font-bold", mode === m ? "bg-white text-ink-900 shadow-card" : "text-ink-500")}
+            className={cn("h-9 rounded-md text-sm font-bold", mode === m ? "bg-surface text-ink-900 shadow-card" : "text-ink-500")}
           >
             {m === "login" ? "Вход" : "Регистрация"}
           </button>

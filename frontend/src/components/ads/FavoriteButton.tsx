@@ -15,7 +15,7 @@ export function FavoriteButton({ adId, className }: { adId: string; className?: 
       aria-label={active ? "Убрать из избранного" : "Добавить в избранное"}
       onClick={() => toggle(adId)}
       className={cn(
-        "grid h-9 w-9 place-items-center rounded-full bg-white/95 shadow-card transition hover:scale-105",
+        "grid h-9 w-9 place-items-center rounded-full bg-surface/95 shadow-card transition hover:scale-105",
         active ? "text-danger-600" : "text-ink-500 hover:text-ink-900",
         className,
       )}

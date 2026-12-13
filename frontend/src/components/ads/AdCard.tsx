@@ -19,7 +19,7 @@ export function AdCard({ ad, layout = "grid", priority = false }: { ad: Advertis
   return (
     <article
       className={cn(
-        "group relative flex w-full overflow-hidden rounded-card border border-ink-200 bg-white shadow-card transition hover:border-brand-200 hover:shadow-lift",
+        "group relative flex w-full overflow-hidden rounded-card border border-ink-200 bg-surface shadow-card transition hover:border-brand-200 hover:shadow-lift",
         row ? "flex-row" : "flex-col",
       )}
     >
@@ -32,7 +32,7 @@ export function AdCard({ ad, layout = "grid", priority = false }: { ad: Advertis
         )}
       </div>
       <div className={cn("flex min-w-0 flex-1 flex-col", row ? "p-3 pr-11" : "p-3 sm:p-4")}>
-        <span className="text-xs font-semibold text-brand-600">{categoryLabel(ad.category)}</span>
+        <span className="text-xs font-semibold text-brand-700">{categoryLabel(ad.category)}</span>
         <h3 className={cn("mt-1 line-clamp-2 break-words font-bold leading-snug text-ink-900", row ? "text-sm" : "text-sm sm:text-base")}>
           <Link href={`/ads/${ad._id}`} className="after:absolute after:inset-0 group-hover:text-brand-700 focus-visible:outline-none">
             {ad.title}

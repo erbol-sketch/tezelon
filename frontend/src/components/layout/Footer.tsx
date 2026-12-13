@@ -10,7 +10,7 @@ const COLUMNS = [
 
 export function Footer() {
   return (
-    <footer className="mt-12 border-t border-ink-200 bg-white text-ink-500">
+    <footer className="mt-12 border-t border-ink-200 bg-surface text-ink-500">
       <Container className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-2">
           <Logo />

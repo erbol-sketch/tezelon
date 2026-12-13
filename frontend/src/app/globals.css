@@ -11,6 +11,10 @@
  */
 @theme {
   --color-canvas: #f2f8f4;
+  /* surface — карточки, шапка, панели (белые в светлой теме) */
+  --color-surface: #ffffff;
+  /* night — всегда тёмный фон (камера, подсказки, текст на жёлтом), не зависит от темы */
+  --color-night: #1b211f;
 
   --color-brand-50: #ecf8f0;
   --color-brand-100: #d5f0de;
@@ -20,12 +24,16 @@
   --color-brand-700: #0e6f3c;
   --color-brand-800: #0b5a31;
   --color-brand-900: #083f23;
+  /* hover заливки основных кнопок */
+  --color-brand-hover: #0e6f3c;
 
   --color-signal-100: #fff4d1;
   --color-signal-300: #ffd866;
   --color-signal-400: #ffc93d;
   --color-signal-500: #ffb800;
   --color-signal-600: #e6a400;
+  /* текст на signal-100 (бейджи «На модерации») */
+  --color-signal-ink: #1b211f;
 
   --color-ink-50: #f6f8f7;
   --color-ink-100: #eef2f0;
@@ -39,7 +47,9 @@
 
   --color-success-50: #e7f7ee;
   --color-success-600: #0f7a42;
+  --color-danger-50: #fdecec;
   --color-danger-600: #dc3d43;
+  --color-danger-800: #8f1d22;
 
   --color-load-neutral: #6b7672;
   --color-load-green: #16a34a;
@@ -51,6 +61,19 @@
   --color-map-block: #e1e8e4;
   --color-map-park: #cdebd6;
   --color-map-water: #cfe3ef;
+  --color-map-road: #ffffff;
+  --color-map-road-edge: #d3dcd7;
+  --color-map-ring: #ffe9a8;
+
+  /* подложки категорий (постер без изображения) и цвет иконки */
+  --color-tint-jobs: #e4f4ec;
+  --color-tint-jobs-fg: #0b6b5c;
+  --color-tint-sell: #fff4d1;
+  --color-tint-sell-fg: #9a6b00;
+  --color-tint-edu: #dff1f7;
+  --color-tint-edu-fg: #0b6f8f;
+  --color-tint-transport: #fde6d6;
+  --color-tint-transport-fg: #b5520a;
 
   --radius-control: 0.625rem;
   --radius-card: 0.875rem;
@@ -61,6 +84,85 @@
 
 @theme inline {
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * ТЁМНАЯ ТЕМА: <html data-theme="dark"> (выбор в профиле, хранится в localStorage,
+ * применяется скриптом в <head> до отрисовки). Переопределяются те же токены —
+ * компоненты не меняются. brand-600 — заливки (белый текст), brand-700 — текст и ссылки.
+ * .theme-light — «бумажные» элементы (листовка, постер), всегда в светлых цветах.
+ */
+:root {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #0e1311;
+  --color-surface: #161c19;
+
+  --color-brand-50: #10291b;
+  --color-brand-100: #143823;
+  --color-brand-200: #1e5234;
+  --color-brand-500: #22c55e;
+  --color-brand-600: #15803d;
+  --color-brand-700: #4ade80;
+  --color-brand-800: #14532d;
+  --color-brand-900: #052e16;
+  --color-brand-hover: #166534;
+
+  --color-ink-50: #1a211e;
+  --color-ink-100: #212925;
+  --color-ink-200: #2c3531;
+  --color-ink-300: #3e4944;
+  --color-ink-400: #7b8681;
+  --color-ink-500: #9aa59f;
+  --color-ink-700: #c6cfca;
+  --color-ink-800: #dbe2de;
+  --color-ink-900: #eef3f0;
+
+  --color-success-50: #10291b;
+  --color-success-600: #4ade80;
+  --color-danger-50: #3b1c1e;
+  --color-danger-600: #f0555b;
+  --color-danger-800: #f5a3a6;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.25);
+  --shadow-lift: 0 10px 24px rgb(0 0 0 / 0.45);
+  --shadow-nav: 0 -4px 16px rgb(0 0 0 / 0.4);
+
+  --color-signal-100: #3a3012;
+  --color-signal-ink: #f5d36b;
+
+  --color-map-land: #18201c;
+  --color-map-block: #222c27;
+  --color-map-park: #1b3626;
+  --color-map-water: #1a3140;
+  --color-map-road: #3a4640;
+  --color-map-road-edge: #121815;
+  --color-map-ring: #5f5222;
+
+  --color-tint-jobs: #11302a;
+  --color-tint-jobs-fg: #5fd3bd;
+  --color-tint-sell: #3a3012;
+  --color-tint-sell-fg: #f0c34a;
+  --color-tint-edu: #11303b;
+  --color-tint-edu-fg: #5cc6e8;
+  --color-tint-transport: #3b2414;
+  --color-tint-transport-fg: #f59e5b;
+}
+[data-theme="dark"] .theme-light {
+  color-scheme: light;
+  --color-tint-jobs-fg: #0b6b5c;
+  --color-tint-sell-fg: #9a6b00;
+  --color-tint-edu-fg: #0b6f8f;
+  --color-tint-transport-fg: #b5520a;
+  --color-surface: #ffffff;
+  --color-brand-600: #0f7a42;
+  --color-brand-700: #0e6f3c;
+  --color-ink-200: #e1e7e4;
+  --color-ink-500: #5f6a66;
+  --color-ink-700: #3d4743;
+  --color-ink-900: #1b211f;
 }
 
 body {

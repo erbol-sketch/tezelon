@@ -10,7 +10,7 @@ export function HowItWorks() {
   return (
     <ol className="grid gap-4 md:grid-cols-3">
       {STEPS.map((s, i) => (
-        <li key={s.title} className="relative rounded-card border border-ink-200 bg-white p-5 shadow-card">
+        <li key={s.title} className="relative rounded-card border border-ink-200 bg-surface p-5 shadow-card">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-control bg-brand-600 text-white">
               <Icon name={s.icon} size={20} />

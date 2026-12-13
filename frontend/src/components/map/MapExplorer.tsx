@@ -1,13 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AdCard } from "@/components/ads/AdCard";
+import { CategorySelect } from "@/components/search/CategorySelect";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { ErrorState } from "@/components/ui/States";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { categoryLabel } from "@/lib/categoryStyle";
 import { cn } from "@/lib/cn";
 import { AD_TYPE_LABEL, SURFACE_TYPE_LABEL, pluralize } from "@/lib/format";
 import { listAdvertisements } from "@/services/advertisements.service";
@@ -96,20 +96,74 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
   const filtering = Boolean(debouncedQuery || categorySlug || type);
   const full = variant === "full";
 
-  // Телефон: карта занимает всю высоту от своего верхнего края до нижней навигации (шапка над ней не фиксирована)
+  // Полноэкранный режим карты: Fullscreen API, если есть; иначе (iPhone) — карта фиксируется поверх страницы
+  const [fullscreen, setFullscreen] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const enterFullscreen = () => {
+    setFullscreen(true);
+    const el = mapBoxRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
+    if (!el) return;
+    try {
+      if (el.requestFullscreen) el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+      else el.webkitRequestFullscreen?.();
+    } catch {
+      // браузер отказал — остаётся фиксированный режим поверх страницы
+    }
+  };
+  const exitFullscreen = useCallback(() => {
+    setFullscreen(false);
+    const doc = document as Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (doc.webkitFullscreenElement) doc.webkitExitFullscreen?.();
+  }, []);
+  useEffect(() => {
+    if (!fullscreen) return;
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    // Выход системным жестом или Esc в нативном режиме
+    const onChange = () => {
+      if (!document.fullscreenElement && !doc.webkitFullscreenElement) setFullscreen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && exitFullscreen();
+    const root = document.documentElement;
+    const overflow = root.style.overflow;
+    root.style.overflow = "hidden"; // страница под картой не прокручивается
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      root.style.overflow = overflow;
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [fullscreen, exitFullscreen]);
+
+  // «Все объявления» в попапе: в полноэкранном режиме выходим из него и показываем список
+  const showAds = (id: string) => {
+    setSelectedId(id);
+    if (!fullscreen) return;
+    exitFullscreen();
+    requestAnimationFrame(() => asideRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  // Карта занимает всю высоту от своего верхнего края до низа экрана (телефон — до нижней навигации)
   const mapBoxRef = useRef<HTMLDivElement>(null);
   const [mapTop, setMapTop] = useState<number | null>(null);
   useEffect(() => {
     const el = mapBoxRef.current;
-    if (!full || !el) return;
+    if (!full || !el || fullscreen) return;
     const measure = () => setMapTop(Math.round(el.getBoundingClientRect().top + window.scrollY));
     const raf = requestAnimationFrame(measure);
     window.addEventListener("resize", measure);
+    // высота шапки меняется после загрузки (вход, поиск) — пересчитываем
+    const ro = new ResizeObserver(measure);
+    ro.observe(document.body);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", measure);
+      ro.disconnect();
     };
-  }, [full]);
+  }, [full, fullscreen]);
   const list = ads.data?.items ?? [];
 
   const reset = () => {
@@ -121,26 +175,21 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
   };
 
   return (
-    <div className={cn("overflow-hidden rounded-card border border-ink-200 bg-white shadow-card", full && "lg:rounded-none lg:border-x-0 lg:border-t-0")}>
+    <div
+      style={mapTop !== null ? ({ "--map-top": `${mapTop}px` } as CSSProperties) : undefined}
+      className={cn("overflow-hidden rounded-card border border-ink-200 bg-surface shadow-card", full && "lg:rounded-none lg:border-x-0 lg:border-t-0")}
+    >
       {/* Панель фильтров */}
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 p-3">
-        <label className="flex h-10 min-w-0 flex-1 basis-56 items-center gap-2 rounded-control border border-ink-200 px-3 focus-within:border-brand-500">
-          <Icon name="search" size={16} className="text-ink-400" />
-          <span className="sr-only">Поиск по карте</span>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск на карте" maxLength={100} className="min-w-0 flex-1 bg-transparent text-sm focus:outline-none" />
-        </label>
-        <select
-          value={categorySlug}
-          onChange={(e) => setCategorySlug(e.target.value)}
-          aria-label="Категория"
-          disabled={!categories.data}
-          className="h-10 rounded-control border border-ink-200 bg-white px-3 text-sm font-semibold"
-        >
-          <option value="">Все категории</option>
-          {categories.data?.map((c) => (
-            <option key={c._id} value={c.slug}>{categoryLabel(c)}</option>
-          ))}
-        </select>
+        {/* Поиск и категория — одно поле: запрос слева, категория справа */}
+        <div className="flex h-10 min-w-0 flex-1 basis-72 items-center overflow-hidden rounded-control border border-ink-200 bg-surface focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
+          <label className="flex h-full min-w-0 flex-1 items-center gap-2 pl-3">
+            <Icon name="search" size={16} className="shrink-0 text-ink-400" />
+            <span className="sr-only">Поиск по карте</span>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск на карте" maxLength={100} className="h-full min-w-0 flex-1 bg-transparent pr-2 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none" />
+          </label>
+          <CategorySelect value={categorySlug} onChange={(e) => setCategorySlug(e.target.value)} disabled={!categories.data} categories={categories.data} />
+        </div>
         <div className="flex rounded-control bg-ink-100 p-1" role="group" aria-label="Тип объявления">
           {(["", ...TYPES] as const).map((t) => (
             <button
@@ -148,7 +197,7 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
               type="button"
               onClick={() => setType(t)}
               aria-pressed={type === t}
-              className={cn("h-8 rounded-md px-3 text-xs font-bold transition-colors", type === t ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900")}
+              className={cn("h-8 rounded-md px-3 text-xs font-bold transition-colors", type === t ? "bg-surface text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900")}
             >
               {t ? AD_TYPE_LABEL[t] : "Все"}
             </button>
@@ -161,53 +210,78 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
         )}
       </div>
 
-      <div className={cn("grid lg:grid-cols-[1fr_380px]", full ? "lg:h-[calc(100vh-11rem)]" : "lg:h-[560px]")}>
+      <div className={cn("grid lg:grid-cols-[1fr_380px]", full ? "lg:h-[calc(100svh-var(--map-top,11rem))]" : "lg:h-[560px]")}>
         {/* Карта */}
         <div
           ref={mapBoxRef}
-          style={mapTop !== null ? ({ "--map-top": `${mapTop}px` } as CSSProperties) : undefined}
           className={cn(
-            "relative isolate overflow-hidden",
-            // телефон/планшет: доступная высота = экран − верх карты − нижняя навигация (4rem / 4.5rem) − safe area
-            full
-              ? "h-[calc(100svh-var(--map-top,24rem)-4rem-env(safe-area-inset-bottom))] min-h-[320px] md:h-[calc(100svh-var(--map-top,16rem)-4.5rem-env(safe-area-inset-bottom))] lg:h-auto"
-              : "h-[420px] lg:h-auto",
+            "isolate",
+            fullscreen
+              ? // поверх шапки (z-40) и нижней навигации (z-50); элементы управления — внутри safe area
+                "fixed inset-0 z-[60] h-[100dvh] w-full bg-canvas pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]"
+              : full
+                ? // телефон/планшет: доступная высота = экран − верх карты − нижняя навигация (4rem / 4.5rem) − safe area
+                  "relative h-[calc(100svh-var(--map-top,24rem)-4rem-env(safe-area-inset-bottom))] min-h-[320px] md:h-[calc(100svh-var(--map-top,16rem)-4.5rem-env(safe-area-inset-bottom))] lg:h-auto"
+                : "relative h-[420px] lg:h-auto",
           )}
         >
-          {presetSettled ? (
-            <LeafletMap
-              locations={locations}
-              selectedId={selectedId}
-              dimmedIds={dimmedIds}
-              onSelect={setSelectedId}
-              onAreaChange={setBbox}
-              focus={focus}
-            />
-          ) : (
-            <div className="absolute inset-0 animate-pulse bg-ink-100" aria-busy="true" />
-          )}
-          {map.loading && (
-            <div className="pointer-events-none absolute left-1/2 top-3 z-[1000] -translate-x-1/2" aria-busy="true">
-              <span className="rounded-control bg-white px-3 py-2 text-sm font-semibold shadow-card">Загрузка объявлений…</span>
+          <div className="relative h-full w-full overflow-hidden">
+            {presetSettled ? (
+              <LeafletMap
+                locations={locations}
+                selectedId={selectedId}
+                dimmedIds={dimmedIds}
+                onSelect={setSelectedId}
+                onShowAds={showAds}
+                onAreaChange={setBbox}
+                focus={focus}
+              />
+            ) : (
+              <div className="absolute inset-0 animate-pulse bg-ink-100" aria-busy="true" />
+            )}
+            {map.loading && (
+              <div className="pointer-events-none absolute left-1/2 top-3 z-[1000] -translate-x-1/2" aria-busy="true">
+                <span className="rounded-control bg-surface px-3 py-2 text-sm font-semibold shadow-card">Загрузка объявлений…</span>
+              </div>
+            )}
+            {map.error != null && (
+              <div className="absolute inset-x-3 top-3 z-[1000]">
+                <ErrorState error={map.error} onRetry={map.reload} className="py-6" />
+              </div>
+            )}
+            {map.data && locations.length === 0 && (
+              <div className="pointer-events-none absolute inset-x-3 bottom-16 z-[1000] mx-auto max-w-sm rounded-control bg-surface/95 px-4 py-3 text-center text-sm font-semibold shadow-card">
+                {filtering ? "В этой области по фильтрам ничего нет." : "В этой области пока нет групп с активными объявлениями."}
+              </div>
+            )}
+            <div className={cn("absolute bottom-6 left-3 z-[1000] hidden", fullscreen ? "lg:block" : "sm:block")}>
+              <MarkerLegend />
             </div>
-          )}
-          {map.error != null && (
-            <div className="absolute inset-x-3 top-3 z-[1000]">
-              <ErrorState error={map.error} onRetry={map.reload} className="py-6" />
-            </div>
-          )}
-          {map.data && locations.length === 0 && (
-            <div className="pointer-events-none absolute inset-x-3 bottom-14 z-[1000] mx-auto max-w-sm rounded-control bg-white/95 px-4 py-3 text-center text-sm font-semibold shadow-card">
-              {filtering ? "В этой области по фильтрам ничего нет." : "В этой области пока нет групп с активными объявлениями."}
-            </div>
-          )}
-          <div className="absolute bottom-6 left-3 z-[1000] hidden sm:block">
-            <MarkerLegend />
+            {/* Полноэкранный режим: кнопка в колонке управления справа (под масштабом) */}
+            <button
+              type="button"
+              onClick={fullscreen ? exitFullscreen : enterFullscreen}
+              aria-label={fullscreen ? "Выйти из полноэкранного режима" : "Развернуть карту на весь экран"}
+              aria-pressed={fullscreen}
+              title={fullscreen ? "Выйти из полноэкранного режима" : "На весь экран"}
+              className="absolute right-[10px] top-[104px] z-[1000] grid h-[42px] w-[42px] place-items-center rounded-[12px] border border-ink-200 bg-surface text-ink-900 shadow-lift transition-colors hover:bg-ink-50"
+            >
+              <Icon name={fullscreen ? "shrink" : "expand"} size={20} />
+            </button>
+            {fullscreen && (
+              <button
+                type="button"
+                onClick={exitFullscreen}
+                className="absolute bottom-4 left-1/2 z-[1000] flex h-10 -translate-x-1/2 items-center gap-1.5 rounded-full bg-night/90 px-4 text-sm font-bold text-white shadow-lift backdrop-blur hover:bg-night"
+              >
+                <Icon name="x" size={16} /> Свернуть карту
+              </button>
+            )}
           </div>
         </div>
 
         {/* Панель объявлений */}
-        <aside className="flex min-h-0 flex-col border-t border-ink-200 lg:border-l lg:border-t-0">
+        <aside ref={asideRef} className="flex min-h-0 scroll-mt-4 flex-col border-t border-ink-200 lg:border-l lg:border-t-0">
           {selected ? (
             <div className="border-b border-ink-200 p-4">
               <div className="flex items-start justify-between gap-3">

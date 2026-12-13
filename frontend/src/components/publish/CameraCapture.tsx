@@ -48,7 +48,7 @@ export function CameraCapture({ onCapture, busy }: { onCapture: (image: Blob) =>
 
   return (
     <div>
-      <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-card bg-ink-900">
+      <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-card bg-night">
         <video ref={videoRef} autoPlay playsInline muted className={stream ? "h-full w-full object-cover" : "hidden"} />
         {!stream && (
           <div className="p-6 text-center text-ink-300">

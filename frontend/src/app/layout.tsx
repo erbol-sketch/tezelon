@@ -3,7 +3,9 @@ import { Manrope } from "next/font/google";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
+import { ThemeWatcher } from "@/components/theme/ThemeWatcher";
 import { AuthProvider } from "@/hooks/useAuth";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -21,9 +23,14 @@ export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" 
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ru" className={`${manrope.variable} h-full`}>
+    // data-theme ставит скрипт до отрисовки — атрибуты <html> на сервере и в браузере отличаются намеренно
+    <html lang="ru" className={`${manrope.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       {/* На телефоне и планшете — отступ под нижнюю навигацию (4–4.5rem + safe area) */}
       <body className="flex min-h-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] font-sans md:pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+        <ThemeWatcher />
         <AuthProvider>
           <Header />
           <main className="flex-1">{children}</main>

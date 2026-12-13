@@ -2,15 +2,17 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "signal" | "outline" | "ghost" | "inverse";
+type Variant = "primary" | "signal" | "outline" | "ghost" | "inverse" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800",
-  signal: "bg-signal-400 text-ink-900 hover:bg-signal-500 active:bg-signal-600",
-  outline: "border border-ink-200 bg-white text-ink-900 hover:border-ink-300 hover:bg-ink-50",
+  primary: "bg-brand-600 text-white hover:bg-brand-hover active:bg-brand-800",
+  signal: "bg-signal-400 text-night hover:bg-signal-500 active:bg-signal-600",
+  outline: "border border-ink-200 bg-surface text-ink-900 hover:border-ink-300 hover:bg-ink-50",
   ghost: "text-ink-700 hover:bg-ink-100",
   inverse: "bg-white/10 text-white hover:bg-white/20",
+  // необратимые действия (отклонение); одинаковый в обеих темах, белый текст ≈ 5:1
+  danger: "bg-[#c8353b] text-white hover:bg-[#b02e33] active:bg-[#98282c]",
 };
 const SIZES: Record<Size, string> = {
   sm: "h-9 px-3 text-sm gap-1.5",

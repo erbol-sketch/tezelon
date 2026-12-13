@@ -32,7 +32,7 @@ const STEPS: Array<{ id: Step; label: string }> = [
 const TYPES = Object.keys(AD_TYPE_LABEL) as AdType[];
 const NEEDS_IMAGE: AdType[] = ["photo", "graffiti"];
 const MAX_UPLOAD = 5 * 1024 * 1024;
-const FIELD = "h-11 w-full rounded-control border border-ink-200 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none";
+const FIELD = "h-11 w-full rounded-control border border-ink-200 bg-surface px-3 text-sm focus:border-brand-500 focus:outline-none";
 
 /** Куда публикуем: группа (по местоположению, без locationId) или одобренная поверхность (старый сценарий). */
 type Place = { kind: "group"; title: string } | { kind: "surface"; location: Location };
@@ -44,7 +44,7 @@ const isFull = (g: Location) => occupied(g) >= g.maxAdvertisements;
  * Публикация через backend flow:
  * 1. Место: POST /publications (без locationId — группа).
  * 2. Объявление: данные формы + [POST /upload/image (content)].
- * 3. Размещение: AR-проверка поверхности (WebXR, на устройстве) → POST /upload/image (capture + GPS) → POST /advertisements.
+ * 3. Размещение: камера с листовкой по центру (без проверки поверхности) → POST /upload/image (capture + GPS) → POST /advertisements.
  * 4. Модерация: статус созданного объявления (manual: pending).
  * Группу (присоединение или создание) выбирает backend по точке проверенного снимка.
  */
@@ -59,7 +59,7 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
   if (status === "loading") return <div className="h-64 animate-pulse rounded-card bg-ink-100" aria-busy="true" />;
   if (status === "anonymous") {
     return (
-      <div className="mx-auto max-w-md rounded-card border border-ink-200 bg-white p-5 shadow-card sm:p-8">
+      <div className="mx-auto max-w-md rounded-card border border-ink-200 bg-surface p-5 shadow-card sm:p-8">
         <h2 className="mb-1 text-lg font-extrabold">Войдите, чтобы разместить объявление</h2>
         <p className="mb-5 text-sm text-ink-500">Публиковать могут только зарегистрированные пользователи.</p>
         <AuthForm />
@@ -134,7 +134,7 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-card border border-ink-200 bg-white p-5 shadow-card sm:p-6">
+    <section className="rounded-card border border-ink-200 bg-surface p-5 shadow-card sm:p-6">
       <h2 className="mb-4 text-lg font-extrabold">{title}</h2>
       {children}
     </section>
@@ -215,7 +215,7 @@ function PlaceStep({ initialSurfaceId, onStarted }: { initialSurfaceId?: string;
         {/* Местоположение */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control bg-ink-50 px-3 py-2.5 text-sm">
           <span className="flex items-center gap-2">
-            <Icon name="crosshair" size={18} className="text-brand-600" />
+            <Icon name="crosshair" size={18} className="text-brand-700" />
             {located.state === "locating" && "Определяем местоположение…"}
             {located.state === "ready" && <>Местоположение определено, точность ±{Math.round(located.pos.coords.accuracy)} м</>}
             {located.state === "error" && "Местоположение не определено"}

@@ -14,10 +14,22 @@
   height: 40px;
   line-height: 40px;
   color: var(--color-ink-900);
+  background: var(--color-surface);
+  border-color: var(--color-ink-200);
 }
+.tz-map .leaflet-control-zoom a:hover { background: var(--color-ink-50); }
+.tz-map .leaflet-control-zoom a.leaflet-disabled { color: var(--color-ink-300); background: var(--color-surface); }
 .tz-map .leaflet-control-attribution {
-  background: rgb(255 255 255 / 0.85);
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  color: var(--color-ink-500);
   font-size: 11px;
+}
+.tz-map .leaflet-control-attribution a { color: var(--color-brand-700); }
+
+/* Тёмная тема: те же тайлы OpenStreetMap, инвертированные фильтром (без другого провайдера и ключей).
+   hue-rotate возвращает воде синий, парку зелёный оттенок; маркеры в другом слое — фильтр их не трогает. */
+[data-theme="dark"] .tz-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.92) saturate(0.75);
 }
 
 /* Маркер группы/поверхности: цвет — загрузка (markerColor от backend), число — активные объявления */
@@ -60,6 +72,13 @@
 }
 
 /* Попап */
+.tz-map .leaflet-popup-content-wrapper,
+.tz-map .leaflet-popup-tip {
+  background: var(--color-surface);
+  color: var(--color-ink-900);
+}
+.tz-map .leaflet-container a.leaflet-popup-close-button,
+.tz-map a.leaflet-popup-close-button { color: var(--color-ink-500); }
 .tz-map .leaflet-popup-content-wrapper {
   border-radius: 14px;
   box-shadow: var(--shadow-lift);
@@ -83,4 +102,4 @@
   color: #fff !important;
   cursor: pointer;
 }
-.tz-popup__btn--outline { background: #fff; color: var(--color-brand-700) !important; border: 1px solid var(--color-brand-200); }
+.tz-popup__btn--outline { background: var(--color-surface); color: var(--color-brand-700) !important; border: 1px solid var(--color-brand-200); }

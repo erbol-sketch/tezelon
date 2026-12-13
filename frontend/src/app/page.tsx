@@ -15,7 +15,7 @@ export default function Home() {
         <div className="mb-4 flex items-end justify-between gap-3">
           <h1 id="latest-title" className="text-xl font-extrabold tracking-tight sm:text-2xl">Свежие объявления</h1>
           <ButtonLink href="/map" variant="outline" size="sm" className="md:h-10">
-            <Icon name="map" size={16} className="text-brand-600" />
+            <Icon name="map" size={16} className="text-brand-700" />
             <span className="hidden sm:inline">На карте</span>
           </ButtonLink>
         </div>

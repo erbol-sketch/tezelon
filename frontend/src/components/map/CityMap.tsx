@@ -29,17 +29,17 @@ export function CityMap() {
       <path d="M-10 150 C 120 170, 200 120, 330 160 S 420 330, 360 420 S 330 600, 420 660" fill="none" stroke="var(--color-map-water)" strokeWidth="26" strokeLinecap="round" />
       {/* дороги: подложка и полотно */}
       <g fill="none" strokeLinecap="round">
-        <g stroke="#d3dcd7" strokeWidth="22">
+        <g stroke="var(--color-map-road-edge)" strokeWidth="22">
           <path d="M0 180 H1000 M0 370 H1000 M220 0 V640 M545 0 V640 M770 0 V640 M0 600 L1000 520" />
         </g>
-        <g stroke="#ffffff" strokeWidth="16">
+        <g stroke="var(--color-map-road)" strokeWidth="16">
           <path d="M0 180 H1000 M0 370 H1000 M220 0 V640 M545 0 V640 M770 0 V640 M0 600 L1000 520" />
         </g>
-        <g stroke="#ffffff" strokeWidth="7">
+        <g stroke="var(--color-map-road)" strokeWidth="7">
           <path d="M0 95 H1000 M0 280 H1000 M0 480 H760 M120 0 V640 M380 0 V370 M660 0 V640 M890 0 V640" />
         </g>
         {/* кольцевая */}
-        <circle cx="545" cy="280" r="250" stroke="#ffe9a8" strokeWidth="10" />
+        <circle cx="545" cy="280" r="250" stroke="var(--color-map-ring)" strokeWidth="10" />
       </g>
     </svg>
   );
