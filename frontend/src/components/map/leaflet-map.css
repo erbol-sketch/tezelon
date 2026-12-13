@@ -1,0 +1,86 @@
+/* Карта Leaflet в стиле TezElon: светлый фон, зелёные акценты, аккуратные маркеры. */
+.tz-map {
+  background: var(--color-map-land);
+  font-family: inherit;
+}
+.tz-map .leaflet-control-zoom {
+  border: 1px solid var(--color-ink-200);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-lift);
+}
+.tz-map .leaflet-control-zoom a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  color: var(--color-ink-900);
+}
+.tz-map .leaflet-control-attribution {
+  background: rgb(255 255 255 / 0.85);
+  font-size: 11px;
+}
+
+/* Маркер группы/поверхности: цвет — загрузка (markerColor от backend), число — активные объявления */
+.tz-pin {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  border: 3px solid #fff;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgb(27 33 31 / 0.25);
+  transition: transform 0.15s;
+}
+.tz-pin--neutral { background: var(--color-load-neutral); }
+.tz-pin--green { background: var(--color-load-green); }
+.tz-pin--orange { background: var(--color-load-orange); }
+.tz-pin--red { background: var(--color-load-red); }
+.tz-pin--selected {
+  transform: scale(1.2);
+  outline: 3px solid var(--color-brand-700);
+  outline-offset: 1px;
+}
+.tz-pin--dimmed { opacity: 0.35; }
+
+/* Кластер близких групп: сумма объявлений */
+.tz-cluster {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  background: var(--color-brand-600);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 0 0 6px rgb(22 163 74 / 0.25), 0 4px 12px rgb(27 33 31 / 0.25);
+}
+
+/* Попап */
+.tz-map .leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  box-shadow: var(--shadow-lift);
+}
+.tz-map .leaflet-popup-content { margin: 14px 16px; }
+.tz-popup { display: flex; flex-direction: column; gap: 4px; color: var(--color-ink-900); font-size: 13px; }
+.tz-popup__title { font-size: 15px; font-weight: 800; }
+.tz-popup__id, .tz-popup__muted { color: var(--color-ink-500); font-size: 12px; }
+.tz-popup__count { font-weight: 700; color: var(--color-brand-700); }
+.tz-popup__list { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.tz-popup__link { color: var(--color-ink-900) !important; text-decoration: underline; text-decoration-color: var(--color-ink-300); }
+.tz-popup__actions { display: flex; gap: 6px; margin-top: 8px; }
+.tz-popup__btn {
+  flex: 1;
+  border-radius: 10px;
+  padding: 8px 10px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 12px;
+  background: var(--color-brand-600);
+  color: #fff !important;
+  cursor: pointer;
+}
+.tz-popup__btn--outline { background: #fff; color: var(--color-brand-700) !important; border: 1px solid var(--color-brand-200); }

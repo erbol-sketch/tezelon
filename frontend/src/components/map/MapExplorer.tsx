@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AdCard } from "@/components/ads/AdCard";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -9,14 +10,18 @@ import { useApiQuery } from "@/hooks/useApiQuery";
 import { categoryLabel } from "@/lib/categoryStyle";
 import { cn } from "@/lib/cn";
 import { AD_TYPE_LABEL, SURFACE_TYPE_LABEL, pluralize } from "@/lib/format";
-import { makeProjector } from "@/lib/geo";
 import { listAdvertisements } from "@/services/advertisements.service";
 import { getCategories } from "@/services/categories.service";
 import { getLocation } from "@/services/locations.service";
 import { getMapLocations } from "@/services/map.service";
-import type { AdType } from "@/types/domain";
-import { CityMap } from "./CityMap";
-import { MarkerLegend, SurfaceMarker } from "./SurfaceMarker";
+import type { AdType, MapLocation } from "@/types/domain";
+import { MarkerLegend } from "./SurfaceMarker";
+
+// Leaflet обращается к window — только на клиенте
+const LeafletMap = dynamic(() => import("./LeafletMap"), {
+  ssr: false,
+  loading: () => <div className="absolute inset-0 animate-pulse bg-ink-100" aria-busy="true" aria-label="Загрузка карты" />,
+});
 
 type Props = {
   /** home — блок страницы; full — страница /map на всю высоту экрана */
@@ -33,7 +38,7 @@ const TYPES = Object.keys(AD_TYPE_LABEL) as AdType[];
  * Карта объявлений на реальных данных:
  *  - маркеры: GET /map/advertisements (фильтры категории и типа — на сервере);
  *  - список: GET /advertisements (q, categoryId, type, locationId выбранной поверхности).
- * Подложка — иллюстрация (CityMap), координаты проецируются на неё (lib/geo).
+ * Подложка — Leaflet + OpenStreetMap; маркеры загружаются только для видимой области (bbox).
  */
 export function MapExplorer({ variant = "home", initialQuery = "", initialCategory = "", initialSurfaceId }: Props) {
   const [query, setQuery] = useState(initialQuery);
@@ -51,22 +56,37 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
   const categoryId = categorySlug ? categories.data?.find((c) => c.slug === categorySlug)?._id : "";
   const filtersReady = categoryId !== undefined; // slug из ссылки ждёт загрузки категорий
 
-  const map = useApiQuery(filtersReady ? `map:${categoryId}:${type}` : null, () => getMapLocations({ categoryId, type }));
+  // Область карты (bbox с запасом) приходит из LeafletMap; запрос — только когда вид вышел за загруженную область
+  const [bbox, setBbox] = useState<string | null>(null);
+  const map = useApiQuery(filtersReady && bbox ? `map:${categoryId}:${type}:${bbox}` : null, () => getMapLocations({ categoryId, type, bbox: bbox! }));
   const ads = useApiQuery(filtersReady ? `ads:${debouncedQuery}:${categoryId}:${type}:${selectedId ?? ""}` : null, () =>
     listAdvertisements({ q: debouncedQuery || undefined, categoryId, type, locationId: selectedId, sort: "newest", limit: 50 }),
   );
 
-  const locations = useMemo(() => map.data ?? [], [map.data]);
-  const project = useMemo(() => makeProjector(locations.map((l) => l.coordinates.coordinates)), [locations]);
+  // Пока грузится новая область, на карте остаются прежние маркеры (без мигания)
+  const [shown, setShown] = useState<{ source?: MapLocation[]; list: MapLocation[] }>({ list: [] });
+  if (map.data && map.data !== shown.source) setShown({ source: map.data, list: map.data });
+  const locations = shown.list;
 
   // Поиск подсвечивает поверхности, где совпало название, адрес или заголовок объявления
   const q = debouncedQuery.toLowerCase();
-  const matches = (l: (typeof locations)[number]) =>
-    !q || [l.name, l.address, ...l.previews.map((p) => p.title)].some((v) => v?.toLowerCase().includes(q));
+
+  const dimmedIds = useMemo(
+    () => new Set(q ? locations.filter((l) => ![l.name, l.address, ...l.previews.map((p) => p.title)].some((v) => v?.toLowerCase().includes(q))).map((l) => l.locationId) : []),
+    [locations, q],
+  );
+
+  // Поверхность/группа из ссылки (/map?surface=): карта открывается на ней, без запроса геолокации
+  const preset = useApiQuery(initialSurfaceId ? `loc:${initialSurfaceId}` : null, () => getLocation(initialSurfaceId!));
+  const presetSettled = !initialSurfaceId || preset.data !== undefined || preset.error !== undefined;
+  const focus = useMemo(() => {
+    const c = preset.data?.coordinates?.coordinates;
+    return c ? { lng: c[0], lat: c[1], zoom: 17 } : undefined;
+  }, [preset.data]);
 
   const selectedOnMap = locations.find((l) => l.locationId === selectedId);
   // Поверхность из ссылки может не иметь активных объявлений — тогда берём её из /locations/:id
-  const selectedExtra = useApiQuery(selectedId && map.data && !selectedOnMap ? `loc:${selectedId}` : null, () => getLocation(selectedId!));
+  const selectedExtra = useApiQuery(selectedId && !selectedOnMap ? `loc:${selectedId}` : null, () => getLocation(selectedId!));
   const selected = selectedOnMap
     ? { id: selectedOnMap.locationId, name: selectedOnMap.name, address: selectedOnMap.address, surfaceType: selectedOnMap.surfaceType, active: selectedOnMap.activeAdvertisementsCount, max: selectedOnMap.maxAdvertisements }
     : selectedExtra.data
@@ -75,6 +95,21 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
 
   const filtering = Boolean(debouncedQuery || categorySlug || type);
   const full = variant === "full";
+
+  // Телефон: карта занимает всю высоту от своего верхнего края до нижней навигации (шапка над ней не фиксирована)
+  const mapBoxRef = useRef<HTMLDivElement>(null);
+  const [mapTop, setMapTop] = useState<number | null>(null);
+  useEffect(() => {
+    const el = mapBoxRef.current;
+    if (!full || !el) return;
+    const measure = () => setMapTop(Math.round(el.getBoundingClientRect().top + window.scrollY));
+    const raf = requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", measure);
+    };
+  }, [full]);
   const list = ads.data?.items ?? [];
 
   const reset = () => {
@@ -128,40 +163,47 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
 
       <div className={cn("grid lg:grid-cols-[1fr_380px]", full ? "lg:h-[calc(100vh-11rem)]" : "lg:h-[560px]")}>
         {/* Карта */}
-        <div className={cn("relative min-h-[360px] overflow-hidden", full ? "h-[60vh] lg:h-auto" : "h-[420px] lg:h-auto")}>
-          <CityMap />
-          {locations.map((l) => {
-            const { x, y } = project(l.coordinates.coordinates);
-            return (
-              <SurfaceMarker
-                key={l.locationId}
-                name={l.name}
-                count={l.activeAdvertisementsCount}
-                color={l.markerColor}
-                x={x}
-                y={y}
-                selected={l.locationId === selectedId}
-                dimmed={Boolean(q) && !matches(l)}
-                onSelect={() => setSelectedId(l.locationId === selectedId ? undefined : l.locationId)}
-              />
-            );
-          })}
+        <div
+          ref={mapBoxRef}
+          style={mapTop !== null ? ({ "--map-top": `${mapTop}px` } as CSSProperties) : undefined}
+          className={cn(
+            "relative isolate overflow-hidden",
+            // телефон/планшет: доступная высота = экран − верх карты − нижняя навигация (4rem / 4.5rem) − safe area
+            full
+              ? "h-[calc(100svh-var(--map-top,24rem)-4rem-env(safe-area-inset-bottom))] min-h-[320px] md:h-[calc(100svh-var(--map-top,16rem)-4.5rem-env(safe-area-inset-bottom))] lg:h-auto"
+              : "h-[420px] lg:h-auto",
+          )}
+        >
+          {presetSettled ? (
+            <LeafletMap
+              locations={locations}
+              selectedId={selectedId}
+              dimmedIds={dimmedIds}
+              onSelect={setSelectedId}
+              onAreaChange={setBbox}
+              focus={focus}
+            />
+          ) : (
+            <div className="absolute inset-0 animate-pulse bg-ink-100" aria-busy="true" />
+          )}
           {map.loading && (
-            <div className="absolute inset-0 grid place-items-center bg-white/40" aria-busy="true">
-              <span className="rounded-control bg-white px-3 py-2 text-sm font-semibold shadow-card">Загрузка карты…</span>
+            <div className="pointer-events-none absolute left-1/2 top-3 z-[1000] -translate-x-1/2" aria-busy="true">
+              <span className="rounded-control bg-white px-3 py-2 text-sm font-semibold shadow-card">Загрузка объявлений…</span>
             </div>
           )}
           {map.error != null && (
-            <div className="absolute inset-x-3 top-3">
+            <div className="absolute inset-x-3 top-3 z-[1000]">
               <ErrorState error={map.error} onRetry={map.reload} className="py-6" />
             </div>
           )}
           {map.data && locations.length === 0 && (
-            <div className="absolute inset-x-3 top-3 rounded-control bg-white/95 px-4 py-3 text-sm font-semibold shadow-card">
-              {filtering ? "По этим фильтрам поверхностей с объявлениями нет." : "Пока нет поверхностей с активными объявлениями."}
+            <div className="pointer-events-none absolute inset-x-3 bottom-14 z-[1000] mx-auto max-w-sm rounded-control bg-white/95 px-4 py-3 text-center text-sm font-semibold shadow-card">
+              {filtering ? "В этой области по фильтрам ничего нет." : "В этой области пока нет групп с активными объявлениями."}
             </div>
           )}
-          <MarkerLegend className="absolute bottom-3 left-3 right-3 sm:right-auto" />
+          <div className="absolute bottom-6 left-3 z-[1000] hidden sm:block">
+            <MarkerLegend />
+          </div>
         </div>
 
         {/* Панель объявлений */}
