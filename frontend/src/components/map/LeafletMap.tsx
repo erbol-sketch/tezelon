@@ -41,9 +41,11 @@ type Props = {
   onAreaChange: (bbox: string) => void;
   /** Начальная точка (например, поверхность из ссылки) — тогда геолокация при открытии не запрашивается. */
   focus?: Focus;
+  /** Текущий центр и масштаб после каждого перемещения — чтобы пересозданная карта открылась на том же месте. */
+  onViewChange?: (view: Focus) => void;
 };
 
-export default function LeafletMap({ locations, selectedId, dimmedIds, onSelect, onShowAds, onAreaChange, focus }: Props) {
+export default function LeafletMap({ locations, selectedId, dimmedIds, onSelect, onShowAds, onAreaChange, focus, onViewChange }: Props) {
   const [user, setUser] = useState<UserPos | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [map, setMap] = useState<L.Map | null>(null);
@@ -68,7 +70,7 @@ export default function LeafletMap({ locations, selectedId, dimmedIds, onSelect,
         noWrap
       />
       <ZoomControl position="topright" />
-      <AreaWatcher onAreaChange={onAreaChange} />
+      <AreaWatcher onAreaChange={onAreaChange} onViewChange={onViewChange} />
       <SizeWatcher />
       {!focus && <InitialLocate onLocated={setUser} onNotice={setNotice} />}
       <ClusterLayer locations={locations} selectedId={selectedId} dimmedIds={dimmedIds} onSelect={onSelect} onShowAds={onShowAds} />
@@ -97,13 +99,17 @@ const clampBounds = (b: L.LatLngBounds) =>
   L.latLngBounds([Math.max(-85, b.getSouth()), Math.max(-180, b.getWest())], [Math.min(85, b.getNorth()), Math.min(180, b.getEast())]);
 const toBbox = (b: L.LatLngBounds) => [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((n) => n.toFixed(4)).join(",");
 
-function AreaWatcher({ onAreaChange }: { onAreaChange: (bbox: string) => void }) {
+function AreaWatcher({ onAreaChange, onViewChange }: { onAreaChange: (bbox: string) => void; onViewChange?: (view: Focus) => void }) {
   const loaded = useRef<L.LatLngBounds | null>(null);
   const cb = useRef(onAreaChange);
+  const viewCb = useRef(onViewChange);
   useEffect(() => {
     cb.current = onAreaChange;
+    viewCb.current = onViewChange;
   });
   const update = (map: L.Map) => {
+    const c = map.getCenter();
+    viewCb.current?.({ lat: c.lat, lng: c.lng, zoom: map.getZoom() });
     const view = clampBounds(map.getBounds());
     if (loaded.current?.contains(view)) return;
     loaded.current = clampBounds(map.getBounds().pad(0.5));

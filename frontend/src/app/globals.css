@@ -184,13 +184,16 @@ body {
  * Страницы с заголовком вместо шапки (PageTitleBar: Разместить, Избранное, Профиль).
  * Телефон и планшет: шапка с логотипом и поиском скрыта, сверху — только название страницы.
  * Десктоп: шапка остаётся (это единственная навигация), скрыт только поиск.
+ * Next 16 (Cache Components) не удаляет ушедшие страницы, а прячет их в <Activity>: React ставит их корневым
+ * элементам style="display: none !important". Учитываем только видимый PageTitleBar (он — корневой элемент страницы),
+ * иначе скрытый «Профиль» прятал бы шапку на главной.
  */
 @media (width < 64rem) {
-  body:has([data-page-title]) [data-site-header] {
+  body:has([data-page-title]:not([style*="display: none"])) [data-site-header] {
     display: none;
   }
 }
-body:has([data-page-title]) [data-header-search] {
+body:has([data-page-title]:not([style*="display: none"])) [data-header-search] {
   display: none;
 }
 

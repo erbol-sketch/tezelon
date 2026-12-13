@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AdCard } from "@/components/ads/AdCard";
 import { CategorySelect } from "@/components/search/CategorySelect";
 import { ButtonLink } from "@/components/ui/Button";
@@ -17,8 +17,11 @@ import { getMapLocations } from "@/services/map.service";
 import type { AdType, MapLocation } from "@/types/domain";
 import { MarkerLegend } from "./SurfaceMarker";
 
-// Leaflet обращается к window — только на клиенте
-const LeafletMap = dynamic(() => import("./LeafletMap"), {
+// Leaflet обращается к window — только на клиенте. Чанк карты при плохой мобильной сети может не загрузиться
+// с первого раза — одна повторная попытка через секунду, прежде чем показать ошибку.
+const loadLeafletMap = () =>
+  import("./LeafletMap").catch(() => new Promise<void>((r) => setTimeout(r, 1000)).then(() => import("./LeafletMap")));
+const LeafletMap = dynamic(loadLeafletMap, {
   ssr: false,
   loading: () => <div className="absolute inset-0 animate-pulse bg-ink-100" aria-busy="true" aria-label="Загрузка карты" />,
 });
@@ -79,10 +82,30 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
   // Поверхность/группа из ссылки (/map?surface=): карта открывается на ней, без запроса геолокации
   const preset = useApiQuery(initialSurfaceId ? `loc:${initialSurfaceId}` : null, () => getLocation(initialSurfaceId!));
   const presetSettled = !initialSurfaceId || preset.data !== undefined || preset.error !== undefined;
-  const focus = useMemo(() => {
+  // Карта Leaflet и переходы Next 16 (Cache Components): уходя со страницы, Next не размонтирует её, а прячет в <Activity>.
+  // При этом react-leaflet удаляет экземпляр карты (эффекты очищаются), а при возврате React восстанавливает старый,
+  // уже удалённый экземпляр → «Map container is being reused by another instance» и падение страницы.
+  // Поэтому при скрытии карта получает новый key и при возврате создаётся заново — на том же месте, где её оставили.
+  const [mapGen, setMapGen] = useState(0);
+  const lastView = useRef<{ lat: number; lng: number; zoom: number } | null>(null);
+  const [savedView, setSavedView] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
+  useLayoutEffect(
+    () => () => {
+      setSavedView(lastView.current);
+      setMapGen((g) => g + 1);
+    },
+    [],
+  );
+  const rememberView = useCallback((v: { lat: number; lng: number; zoom?: number }) => {
+    lastView.current = { lat: v.lat, lng: v.lng, zoom: v.zoom ?? 12 };
+  }, []);
+
+  const presetFocus = useMemo(() => {
     const c = preset.data?.coordinates?.coordinates;
     return c ? { lng: c[0], lat: c[1], zoom: 17 } : undefined;
   }, [preset.data]);
+  // Пересозданная карта открывается на сохранённом виде (без повторного запроса геолокации)
+  const focus = savedView ?? presetFocus;
 
   const selectedOnMap = locations.find((l) => l.locationId === selectedId);
   // Поверхность из ссылки может не иметь активных объявлений — тогда берём её из /locations/:id
@@ -227,7 +250,8 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
         >
           <div className="relative h-full w-full overflow-hidden">
             {presetSettled ? (
-              <LeafletMap
+              <MapErrorBoundary key={mapGen} onRetry={() => setMapGen((g) => g + 1)}>
+                <LeafletMap
                 locations={locations}
                 selectedId={selectedId}
                 dimmedIds={dimmedIds}
@@ -235,7 +259,9 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
                 onShowAds={showAds}
                 onAreaChange={setBbox}
                 focus={focus}
+                onViewChange={rememberView}
               />
+              </MapErrorBoundary>
             ) : (
               <div className="absolute inset-0 animate-pulse bg-ink-100" aria-busy="true" />
             )}
@@ -337,4 +363,35 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
       </div>
     </div>
   );
+}
+
+/**
+ * Ошибка карты (не загрузился чанк Leaflet, сбой инициализации) не роняет страницу:
+ * вместо карты — сообщение и «Повторить», которое пересоздаёт карту без перезагрузки.
+ */
+class MapErrorBoundary extends Component<{ children: ReactNode; onRetry: () => void }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error("[map]", error);
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div role="alert" className="absolute inset-0 grid place-items-center bg-ink-100 p-6 text-center">
+        <div>
+          <p className="font-bold">Карта не загрузилась</p>
+          <p className="mt-1 text-sm text-ink-500">Проверьте подключение к интернету и попробуйте ещё раз.</p>
+          <button type="button" onClick={this.props.onRetry} className="mt-4 rounded-control bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-hover">
+            Повторить
+          </button>
+        </div>
+      </div>
+    );
+  }
 }
