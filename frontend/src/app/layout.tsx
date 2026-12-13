@@ -1,0 +1,36 @@
+import type { Metadata, Viewport } from "next";
+import { Manrope } from "next/font/google";
+import { BottomNav } from "@/components/layout/BottomNav";
+import { Footer } from "@/components/layout/Footer";
+import { Header } from "@/components/layout/Header";
+import { AuthProvider } from "@/hooks/useAuth";
+import "./globals.css";
+
+const manrope = Manrope({
+  variable: "--font-manrope",
+  subsets: ["latin", "cyrillic"],
+});
+
+export const metadata: Metadata = {
+  title: { default: "TezElon — объявления на карте города", template: "%s · TezElon" },
+  description: "Цифровые объявления на реальных поверхностях города: остановках, стенах и стендах.",
+};
+
+// viewportFit: cover — контент под «чёлкой» и home indicator iPhone, отступы задаются через safe-area-inset
+export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="ru" className={`${manrope.variable} h-full`}>
+      {/* На телефоне и планшете — отступ под нижнюю навигацию (4–4.5rem + safe area) */}
+      <body className="flex min-h-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] font-sans md:pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+        <AuthProvider>
+          <Header />
+          <main className="flex-1">{children}</main>
+          <Footer />
+          <BottomNav />
+        </AuthProvider>
+      </body>
+    </html>
+  );
+}
