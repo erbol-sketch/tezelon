@@ -38,6 +38,7 @@ function SearchBarView({ q = "", category = "", className }: { q?: string; categ
       ref={formRef}
       action="/map"
       role="search"
+      data-header-search
       onSubmit={onSubmit}
       className={cn("flex h-11 w-full overflow-hidden rounded-control bg-surface ring-1 ring-ink-300 focus-within:ring-2 focus-within:ring-brand-500", className)}
     >

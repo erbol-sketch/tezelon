@@ -36,7 +36,7 @@ export function ProfileView() {
     return (
       <>
         <div className="mx-auto max-w-md rounded-card border border-ink-200 bg-surface p-5 shadow-card sm:p-8">
-          <h1 className="mb-1 text-xl font-extrabold tracking-tight sm:text-2xl">Профиль</h1>
+          <h1 className="mb-1 hidden text-xl font-extrabold tracking-tight sm:text-2xl lg:block">Профиль</h1>
           <p className="mb-5 text-sm text-ink-500">Войдите, чтобы размещать объявления и следить за модерацией.</p>
           <AuthForm initialMode={params.get("mode") === "register" ? "register" : "login"} />
         </div>

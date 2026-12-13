@@ -10,13 +10,16 @@ import { SearchBar } from "./SearchBar";
  * Шапка. Десктоп (≥ lg): логотип · разделы · поиск · Войти / Регистрация / Разместить, липкая.
  * Телефон и планшет: логотип и вход в одной строке, поиск под ними; разделы — в нижней навигации.
  * Категория выбирается внутри поля поиска (на /map — в панели карты).
+ * Закреплена сверху при прокрутке на всех размерах экрана (sticky), с учётом safe area iPhone.
+ * На страницах с PageTitleBar (Разместить, Избранное, Профиль) на телефоне и планшете шапку заменяет заголовок,
+ * на десктопе скрывается только поиск — правила в globals.css.
  */
 export function Header() {
   return (
-    <header className="bg-surface lg:sticky lg:top-0 lg:z-40">
+    <header data-site-header className="sticky top-0 z-40 bg-surface pt-[env(safe-area-inset-top)]">
       <div className="border-b border-ink-200">
         <Container className="flex flex-wrap items-center gap-x-4 gap-y-3 py-3 lg:flex-nowrap">
-          <Logo />
+          <Logo preload />
           <DesktopNav />
           <SearchBar className="order-last basis-full lg:order-none lg:basis-auto lg:flex-1" />
           <div className="ml-auto flex items-center gap-2">

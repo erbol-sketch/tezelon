@@ -13,9 +13,12 @@ const manrope = Manrope({
   subsets: ["latin", "cyrillic"],
 });
 
+// Иконки вкладки и главного экрана — файлы app/favicon.ico, app/icon.png, app/apple-icon.png; PWA — app/manifest.ts
 export const metadata: Metadata = {
   title: { default: "TezElon — объявления на карте города", template: "%s · TezElon" },
   description: "Цифровые объявления на реальных поверхностях города: остановках, стенах и стендах.",
+  applicationName: "TezElon",
+  appleWebApp: { capable: true, title: "TezElon", statusBarStyle: "default" },
 };
 
 // viewportFit: cover — контент под «чёлкой» и home indicator iPhone, отступы задаются через safe-area-inset
