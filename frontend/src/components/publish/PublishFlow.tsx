@@ -370,7 +370,7 @@ function DetailsStep({
           <label className="block text-sm font-semibold">
             Изображение объявления
             <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required className="mt-1 block w-full text-sm file:mr-3 file:rounded-control file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700" />
-            <span className="mt-1 block text-xs font-normal text-ink-500">JPEG, PNG или WebP до 5 МБ — готовый макет или фото</span>
+            <span className="mt-1 block text-xs font-medium text-ink-500">JPEG, PNG или WebP до 5 МБ — готовый макет или фото</span>
           </label>
         )}
         {NEEDS_IMAGE.includes(type) && contentUploaded && <p className="text-sm text-ink-500">Изображение объявления загружено.</p>}
@@ -389,7 +389,7 @@ function DetailsStep({
           <input name="title" required minLength={3} maxLength={120} defaultValue={initial?.title} className={cn(FIELD, "mt-1")} />
         </label>
         <label className="block text-sm font-semibold">
-          Описание <span className="font-normal text-ink-500">(необязательно)</span>
+          Описание <span className="font-medium text-ink-500">(необязательно)</span>
           <textarea name="description" maxLength={2000} rows={4} defaultValue={initial?.description} className="mt-1 w-full rounded-control border border-ink-200 p-3 text-sm focus:border-brand-500 focus:outline-none" />
         </label>
         <label className="block text-sm font-semibold">

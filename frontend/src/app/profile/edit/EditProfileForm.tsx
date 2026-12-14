@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { updateProfile, type ProfileUpdate } from "@/services/users.service";
 import type { User } from "@/types/domain";
 
-export const FIELD = "mt-1 h-11 w-full rounded-control border border-ink-200 bg-surface px-3 text-sm font-normal focus:border-brand-500 focus:outline-none disabled:bg-ink-50 disabled:text-ink-500";
+export const FIELD = "mt-1 h-11 w-full rounded-control border border-ink-200 bg-surface px-3 text-sm font-medium focus:border-brand-500 focus:outline-none disabled:bg-ink-50 disabled:text-ink-500";
 
 /** Редактирование профиля (PATCH /users/me): имя и телефон. Email и имя пользователя не меняются. */
 export function EditProfileForm() {

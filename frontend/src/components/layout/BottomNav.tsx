@@ -15,7 +15,7 @@ export function BottomNavView({ pathname }: { pathname: string | null }) {
   return (
     <nav
       aria-label="Основная навигация"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-ink-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-nav backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
       <ul className="mx-auto grid h-16 max-w-xl grid-cols-5 md:h-[4.5rem] md:max-w-2xl">
         {NAV_ITEMS.map((item) => {
@@ -30,7 +30,7 @@ export function BottomNavView({ pathname }: { pathname: string | null }) {
                 >
                   <span
                     className={cn(
-                      "grid h-14 w-14 place-items-center rounded-full bg-brand-600 text-white shadow-lift ring-4 ring-surface transition-colors active:bg-brand-800 md:h-[3.75rem] md:w-[3.75rem]",
+                      "grid h-14 w-14 place-items-center rounded-full bg-brand-600 text-white shadow-lift ring-4 ring-canvas transition-colors active:bg-brand-800 md:h-[3.75rem] md:w-[3.75rem]",
                       active && "bg-brand-800",
                     )}
                   >

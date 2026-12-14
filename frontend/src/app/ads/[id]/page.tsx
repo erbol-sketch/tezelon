@@ -26,7 +26,7 @@ export default function AdPage({ params }: PageProps<"/ads/[id]">) {
   return (
     <>
       {/* Телефон и планшет: панель с «Назад» вместо шапки сайта (globals.css, data-app-bar) */}
-      <div data-app-bar className="sticky top-0 z-40 border-b border-ink-200 bg-surface pt-[env(safe-area-inset-top)] lg:hidden">
+      <div data-app-bar className="sticky top-0 z-40 bg-canvas pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="relative flex h-14 items-center justify-center md:h-16">
           <BackButton className="absolute inset-y-0 left-0 px-3 sm:px-5" />
           <span className="text-lg font-extrabold tracking-tight md:text-xl">Объявление</span>

@@ -26,6 +26,7 @@ export function AdminDashboard() {
         <Section href="/admin/reports" icon="flag" title="Жалобы" text="Жалобы пользователей на объявления: рассмотрите, закройте или снимите объявление." />
         <Section href="/admin/locations" icon="pin" title="Поверхности" text="Новые поверхности от пользователей: подтвердите или отклоните размещение." />
         <Section href="/admin/users" icon="user" title="Пользователи" text="Поиск пользователей, блокировка и разблокировка." />
+        <Section href="/admin/notifications" icon="megaphone" title="Рассылка" text="Уведомление всем пользователям внутри приложения." />
       </div>
     </>
   );

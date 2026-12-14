@@ -7,7 +7,8 @@ export type ThemeChoice = "light" | "dark" | "system";
 
 export const THEME_STORAGE_KEY = "tezelon-theme";
 const DEFAULT_THEME: ThemeChoice = "light";
-const THEME_COLOR = { light: "#ffffff", dark: "#161c19" } as const;
+// Цвет строки состояния = фон страницы (canvas): шапка сливается с фоном
+const THEME_COLOR = { light: "#f2f8f4", dark: "#0e1311" } as const;
 
 const isChoice = (v: unknown): v is ThemeChoice => v === "light" || v === "dark" || v === "system";
 

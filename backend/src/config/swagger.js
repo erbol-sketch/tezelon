@@ -49,6 +49,7 @@ const definition = {
     { name: 'Map' },
     { name: 'Categories' },
     { name: 'Reports' },
+    { name: 'Notifications', description: 'In-app notifications of the current user' },
     { name: 'Admin', description: 'Moderation (admin role required)' },
   ],
   components: {

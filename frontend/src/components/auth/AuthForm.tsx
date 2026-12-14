@@ -74,7 +74,7 @@ export function AuthForm({ initialMode = "login", onSuccess }: { initialMode?: A
             <label className="block text-sm font-semibold">
               Имя пользователя
               <input name="username" required minLength={3} maxLength={30} pattern="[A-Za-z0-9_.]+" autoComplete="username" className={cn(FIELD, "mt-1")} />
-              <span className="mt-1 block text-xs font-normal text-ink-500">Латинские буквы, цифры, «_» и «.»</span>
+              <span className="mt-1 block text-xs font-medium text-ink-500">Латинские буквы, цифры, «_» и «.»</span>
             </label>
           </>
         )}
@@ -93,11 +93,11 @@ export function AuthForm({ initialMode = "login", onSuccess }: { initialMode?: A
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             className={cn(FIELD, "mt-1")}
           />
-          {mode === "register" && <span className="mt-1 block text-xs font-normal text-ink-500">Не короче 8 символов, буквы и цифры</span>}
+          {mode === "register" && <span className="mt-1 block text-xs font-medium text-ink-500">Не короче 8 символов, буквы и цифры</span>}
         </label>
         {mode === "register" && (
           <label className="block text-sm font-semibold">
-            Телефон <span className="font-normal text-ink-500">(необязательно)</span>
+            Телефон <span className="font-medium text-ink-500">(необязательно)</span>
             <input name="phone" type="tel" maxLength={20} autoComplete="tel" className={cn(FIELD, "mt-1")} />
           </label>
         )}

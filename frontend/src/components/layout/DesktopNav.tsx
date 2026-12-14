@@ -19,7 +19,7 @@ export function DesktopNavView({ pathname }: { pathname: string | null }) {
             aria-current={active ? "page" : undefined}
             className={cn(
               "rounded-control px-3 py-2 text-sm font-semibold transition-colors",
-              active ? "bg-brand-50 text-brand-700" : "text-ink-700 hover:bg-ink-100 hover:text-ink-900",
+              active ? "bg-surface text-brand-700 shadow-card" : "text-ink-700 hover:bg-ink-100 hover:text-ink-900",
             )}
           >
             {item.label}

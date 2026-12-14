@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/admin/reports", label: "Жалобы" },
   { href: "/admin/locations", label: "Поверхности" },
   { href: "/admin/users", label: "Пользователи" },
+  { href: "/admin/notifications", label: "Рассылка" },
 ];
 
 function AdminNavView({ pathname }: { pathname: string | null }) {

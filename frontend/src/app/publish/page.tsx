@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { HowItWorks } from "@/components/home/HowItWorks";
 import { PageTitleBar } from "@/components/layout/PageTitleBar";
 import { PublishFlow } from "@/components/publish/PublishFlow";
 import { Container } from "@/components/ui/Container";
@@ -24,8 +23,6 @@ export default function PublishPage({ searchParams }: PageProps<"/publish">) {
         <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-ink-100" aria-busy="true" />}>
           <FlowWithParams searchParams={searchParams} />
         </Suspense>
-        <h2 className="mb-4 mt-10 text-lg font-extrabold">Как это работает</h2>
-        <HowItWorks />
       </Container>
     </>
   );

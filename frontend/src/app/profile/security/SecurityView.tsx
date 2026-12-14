@@ -61,7 +61,7 @@ function PasswordForm() {
       <label className="block text-sm font-semibold">
         Новый пароль
         <input name="newPassword" type="password" required minLength={8} maxLength={128} autoComplete="new-password" className={FIELD} />
-        <span className="mt-1 block text-xs font-normal text-ink-500">Не короче 8 символов, буквы и цифры</span>
+        <span className="mt-1 block text-xs font-medium text-ink-500">Не короче 8 символов, буквы и цифры</span>
       </label>
       {error != null && (
         <Alert>{details.length ? details.join("; ") : errorMessage(error) === "Current password is incorrect" ? "Неверный текущий пароль." : errorMessage(error)}</Alert>

@@ -6,6 +6,7 @@ import authRoutes from './auth.routes.js';
 import categoryRoutes from './category.routes.js';
 import locationRoutes from './location.routes.js';
 import mapRoutes from './map.routes.js';
+import notificationRoutes from './notification.routes.js';
 import publicationRoutes from './publication.routes.js';
 import reportRoutes from './report.routes.js';
 import uploadRoutes from './upload.routes.js';
@@ -31,6 +32,7 @@ router.use('/upload', uploadRoutes);
 router.use('/map', mapRoutes);
 router.use('/categories', categoryRoutes);
 router.use('/reports', reportRoutes);
+router.use('/notifications', notificationRoutes);
 router.use('/admin', adminRoutes);
 
 export default router;

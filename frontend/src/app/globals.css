@@ -165,8 +165,13 @@
   --color-ink-900: #1b211f;
 }
 
+/*
+ * Типографика: Manrope (вариативный, кириллица и латиница — next/font в layout.tsx).
+ * Основной текст — 500 (400 у Manrope выглядит слишком тонким), подписи — 500,
+ * кнопки, навигация и названия — 600–700, заголовки — 800.
+ */
 body {
-  @apply bg-canvas text-ink-900 antialiased;
+  @apply bg-canvas font-medium text-ink-900 antialiased;
 }
 
 /* Логотип: словесный знак для светлой и тёмной темы */

@@ -199,7 +199,7 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: (message: s
           </fieldset>
           <div>
             <label htmlFor={`note-${r._id}`} className="text-sm font-bold">
-              Комментарий <span className="font-normal text-ink-500">(необязательно, до {NOTE_MAX} символов)</span>
+              Комментарий <span className="font-medium text-ink-500">(необязательно, до {NOTE_MAX} символов)</span>
             </label>
             <textarea
               id={`note-${r._id}`}

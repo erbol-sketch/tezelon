@@ -101,6 +101,25 @@ export interface User {
   createdAt: string;
 }
 
+export interface AppNotification {
+  _id: string;
+  title: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationBroadcast {
+  _id: string;
+  title: string;
+  message: string;
+  status: "sending" | "completed" | "failed";
+  recipientsCount: number;
+  createdAt: string;
+  completedAt?: string;
+  createdBy?: { _id: string; name: string; username: string } | string;
+}
+
 export interface AuthResult {
   user: User;
   token: string;

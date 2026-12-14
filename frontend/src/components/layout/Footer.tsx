@@ -4,7 +4,7 @@ import { Logo } from "@/components/ui/Logo";
 import { DEFAULT_CATEGORY_SLUGS, categoryLabel } from "@/lib/categoryStyle";
 
 const COLUMNS = [
-  { title: "Платформа", links: [["Карта объявлений", "/map"], ["Как это работает", "/#how-it-works"], ["Свежие объявления", "/#latest"]] },
+  { title: "Платформа", links: [["Карта объявлений", "/map"], ["Свежие объявления", "/#latest"]] },
   { title: "Категории", links: DEFAULT_CATEGORY_SLUGS.slice(0, 5).map((slug) => [categoryLabel({ slug }), `/map?category=${slug}`]) },
 ] as const;
 

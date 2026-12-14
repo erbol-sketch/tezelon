@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 // viewportFit: cover — контент под «чёлкой» и home indicator iPhone, отступы задаются через safe-area-inset
-export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#f2f8f4", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as admin from '../controllers/admin.controller.js';
+import * as notifications from '../controllers/notification.controller.js';
 import { adminOnly } from '../middleware/admin.middleware.js';
 import { protect } from '../middleware/auth.middleware.js';
 import validate from '../middleware/validate.middleware.js';
@@ -11,6 +12,7 @@ import {
   reviewReportValidator,
 } from '../validators/advertisement.validator.js';
 import { mongoIdParam, paginationQuery } from '../validators/common.validator.js';
+import { broadcastValidator } from '../validators/notification.validator.js';
 
 const router = Router();
 
@@ -203,5 +205,46 @@ router.patch('/users/:id/block', validate(blockUserValidator), admin.blockUser);
 router.get('/locations/pending', validate(paginationQuery), admin.pendingLocations);
 router.patch('/locations/:id/approve', validate([mongoIdParam('id')]), admin.approveLocation);
 router.patch('/locations/:id/reject', validate([mongoIdParam('id')]), admin.rejectLocation);
+
+/**
+ * @openapi
+ * /admin/notifications/broadcast:
+ *   post:
+ *     tags: [Admin]
+ *     summary: Send an in-app notification to all registered (not blocked) users
+ *     description: Delivered in batches. Repeating a request with the same idempotencyKey returns the existing broadcast (200) instead of sending again.
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [title, message, idempotencyKey]
+ *             properties:
+ *               title: { type: string, minLength: 3, maxLength: 100 }
+ *               message: { type: string, minLength: 1, maxLength: 1000 }
+ *               idempotencyKey: { type: string, pattern: '^[A-Za-z0-9_-]{8,100}$' }
+ *     responses:
+ *       201: { description: Broadcast sent }
+ *       200: { description: Same idempotencyKey — already sent }
+ *       400: { $ref: '#/components/responses/ValidationError' }
+ *       403: { $ref: '#/components/responses/Forbidden' }
+ *       409: { description: idempotencyKey reused with different content }
+ */
+router.post('/notifications/broadcast', validate(broadcastValidator), notifications.broadcast);
+
+/**
+ * @openapi
+ * /admin/notifications/broadcasts:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Broadcast history (newest first)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Limit' }]
+ *     responses:
+ *       200: { description: Broadcasts }
+ */
+router.get('/notifications/broadcasts', validate(paginationQuery), notifications.listBroadcasts);
 
 export default router;
