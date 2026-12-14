@@ -17,8 +17,8 @@ export function HeaderAuth() {
             <span className="hidden sm:inline">Админ</span>
           </ButtonLink>
         )}
-        <ButtonLink href="/profile" variant="ghost" size="sm" className="md:h-10">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-50 text-xs font-extrabold text-brand-700">
+        <ButtonLink href="/profile" variant="ghost" size="sm" className="h-10 rounded-full px-0.5 sm:pr-3" aria-label="Профиль">
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-600 text-base font-bold text-white">
           {(user.name || user.username).slice(0, 1).toUpperCase()}
         </span>
         <span className="hidden max-w-32 truncate sm:inline">{user.name || user.username}</span>

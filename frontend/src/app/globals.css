@@ -83,7 +83,7 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
 }
 
 /*
@@ -166,9 +166,9 @@
 }
 
 /*
- * Типографика: Manrope (вариативный, кириллица и латиница — next/font в layout.tsx).
- * Основной текст — 500 (400 у Manrope выглядит слишком тонким), подписи — 500,
- * кнопки, навигация и названия — 600–700, заголовки — 800.
+ * Типографика: Onest (вариативный, кириллица и латиница — next/font в layout.tsx).
+ * Основной текст и подписи — 500 (font-medium), кнопки и навигация — 600 (font-semibold),
+ * названия карточек — 700 (font-bold), заголовки и приветствие — 800 (font-extrabold, tracking-tight).
  */
 body {
   @apply bg-canvas font-medium text-ink-900 antialiased;

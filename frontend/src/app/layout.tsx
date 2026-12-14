@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope } from "next/font/google";
+import { Onest } from "next/font/google";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
@@ -8,9 +8,12 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+// Onest — мягкий современный гротеск с полноценной кириллицей (вариативный, 100–900).
+// Самостоятельный хостинг через next/font, метрики запасного шрифта подстраиваются — без скачка текста.
+const onest = Onest({
+  variable: "--font-onest",
   subsets: ["latin", "cyrillic"],
+  display: "swap",
 });
 
 // Иконки вкладки и главного экрана — файлы app/favicon.ico, app/icon.png, app/apple-icon.png; PWA — app/manifest.ts
@@ -27,7 +30,7 @@ export const viewport: Viewport = { themeColor: "#f2f8f4", viewportFit: "cover" 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // data-theme ставит скрипт до отрисовки — атрибуты <html> на сервере и в браузере отличаются намеренно
-    <html lang="ru" className={`${manrope.variable} h-full`} suppressHydrationWarning>
+    <html lang="ru" className={`${onest.variable} h-full`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

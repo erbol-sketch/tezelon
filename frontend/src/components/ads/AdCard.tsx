@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
-import { categoryLabel } from "@/lib/categoryStyle";
-import { AD_TYPE_LABEL, daysLeft, formatDistance, pluralize } from "@/lib/format";
+import { daysLeft, formatDistance, pluralize } from "@/lib/format";
 import type { Advertisement } from "@/types/domain";
 import { AdPoster } from "./AdPoster";
 import { FavoriteButton } from "./FavoriteButton";
@@ -11,6 +9,7 @@ import { FavoriteButton } from "./FavoriteButton";
 /**
  * Карточка объявления (данные GET /advertisements): вертикальная (сетка) или горизонтальная (список у карты).
  * Ссылка растянута на всю карточку (::after), кнопка «избранное» лежит поверх — вне ссылки.
+ * Формат и категория на карточке не показываются — они на странице объявления.
  */
 export function AdCard({ ad, layout = "grid", priority = false }: { ad: Advertisement; layout?: "grid" | "row"; priority?: boolean }) {
   const days = daysLeft(ad.expiresAt);
@@ -27,15 +26,9 @@ export function AdCard({ ad, layout = "grid", priority = false }: { ad: Advertis
         <div className="absolute inset-0">
           <AdPoster ad={ad} className="h-full w-full" priority={priority} />
         </div>
-        {!row && (
-          <Badge tone="dark" className="absolute left-2 top-2">
-            {AD_TYPE_LABEL[ad.type]}
-          </Badge>
-        )}
       </div>
       <div className={cn("flex min-w-0 flex-1 flex-col", row ? "p-3 pr-11" : "p-3 sm:p-4")}>
-        <span className="text-xs font-semibold text-brand-700">{categoryLabel(ad.category)}</span>
-        <h3 className={cn("mt-1 line-clamp-2 break-words font-bold leading-snug text-ink-900", row ? "text-sm" : "text-sm sm:text-base")}>
+        <h3 className={cn("line-clamp-2 break-words font-bold leading-snug text-ink-900", row ? "text-sm" : "text-sm sm:text-base")}>
           <Link href={`/ads/${ad._id}`} className="after:absolute after:inset-0 group-hover:text-brand-700 focus-visible:outline-none">
             {ad.title}
           </Link>

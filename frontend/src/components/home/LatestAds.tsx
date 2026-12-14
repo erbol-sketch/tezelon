@@ -24,15 +24,12 @@ export async function LatestAds() {
   }
 
   return (
-    <>
-      <p className="-mt-3 mb-4 text-sm text-ink-500">Активных объявлений: {result.meta?.total ?? result.items.length}</p>
-      <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-        {result.items.map((ad, i) => (
-          <li key={ad._id} className="flex">
-            <AdCard ad={ad} priority={i < 4} />
-          </li>
-        ))}
-      </ul>
-    </>
+    <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+      {result.items.map((ad, i) => (
+        <li key={ad._id} className="flex">
+          <AdCard ad={ad} priority={i < 4} />
+        </li>
+      ))}
+    </ul>
   );
 }
