@@ -13,6 +13,8 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   register: (input: authApi.RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
+  /** Обновлённые данные пользователя (PATCH /users/me); с token — новая сессия после смены пароля. */
+  updateUser: (user: User, token?: string) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -60,11 +62,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const updateUser = useCallback((user: User, token?: string) => {
+    setSession((s) => (token ? { token, user } : s && { ...s, user }));
+    if (token) tokenStore.set(token);
+  }, []);
+
   const value = useMemo<AuthContextValue>(() => {
     const user = token && session?.token === token ? session.user : null;
     const status: AuthStatus = !token ? "anonymous" : user ? "authenticated" : "loading";
-    return { status, user, login, register, logout };
-  }, [token, session, login, register, logout]);
+    return { status, user, login, register, logout, updateUser };
+  }, [token, session, login, register, logout, updateUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

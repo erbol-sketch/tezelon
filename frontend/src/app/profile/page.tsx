@@ -10,7 +10,9 @@ export default function ProfilePage() {
   return (
     <>
       <PageTitleBar title="Профиль" />
-      <Container className="max-w-3xl py-6 sm:py-8">
+      <Container className="py-5 sm:py-6">
+        {/* на телефоне и планшете название — в PageTitleBar */}
+        <h1 className="mb-5 hidden text-2xl font-extrabold tracking-tight lg:block">Профиль</h1>
         <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-ink-100" aria-busy="true" />}>
           <ProfileView />
         </Suspense>

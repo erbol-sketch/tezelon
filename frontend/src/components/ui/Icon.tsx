@@ -41,6 +41,13 @@ const PATHS = {
   monitor: "M3 4h18v12H3V4Zm5 16h8m-4-4v4",
   flag: "M5 21V4m0 0h11l-2 4 2 4H5",
   check: "m5 12 5 5 9-10",
+  pencil: "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Zm9.5-13.5 4 4",
+  sliders: "M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1M15 4v4M9 10v4M17 16v4",
+  phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z",
+  send: "m21 3-18 7.5 7 2.5 2.5 7L21 3Zm-11 10 4-4",
+  lock: "M6 11h12v10H6V11Zm2 0V7a4 4 0 0 1 8 0v4",
+  store: "M4 9h16l-1-5H5L4 9Zm0 0v11h16V9M9 20v-6h6v6",
+  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m5 14 5-5-5-5m5 5H9",
 } as const;
 
 export type IconName = keyof typeof PATHS;

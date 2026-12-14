@@ -12,11 +12,11 @@ const OPTIONS: Array<{ value: ThemeChoice; label: string; icon: IconName }> = [
 ];
 
 /** Настройка темы (профиль). Выбор сохраняется в localStorage и применяется сразу. */
-export function ThemeSetting() {
+export function ThemeSetting({ className = "mt-6" }: { className?: string }) {
   // На сервере выбор неизвестен — до гидратации ни один вариант не отмечен
   const theme = useSyncExternalStore<ThemeChoice | null>(subscribeTheme, readTheme, () => null);
   return (
-    <section className="mt-6 rounded-card border border-ink-200 bg-surface p-5 shadow-card sm:p-6" aria-labelledby="settings-title">
+    <section className={cn("rounded-card border border-ink-200 bg-surface p-5 shadow-card sm:p-6", className)} aria-labelledby="settings-title">
       <h2 id="settings-title" className="text-lg font-extrabold">Настройки</h2>
       <fieldset className="mt-3">
         <legend className="text-sm font-semibold text-ink-500">Тема оформления</legend>

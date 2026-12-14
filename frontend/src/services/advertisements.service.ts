@@ -26,9 +26,9 @@ export const listAdvertisements = async (filters: AdFilters = {}, init?: Request
 /** GET /advertisements/:id — публично активное; владельцу и админу — в любом статусе. */
 export const getAdvertisement = async (id: string, init?: RequestInit) => (await apiFetch<Advertisement>(`/advertisements/${id}`, init)).data;
 
-/** GET /users/me/advertisements — объявления текущего пользователя во всех статусах. */
-export const listMyAdvertisements = async (page = 1): Promise<Paged<Advertisement>> => {
-  const r = await apiFetch<Advertisement[]>("/users/me/advertisements", { query: { page, limit: 50 } });
+/** GET /users/me/advertisements — объявления текущего пользователя (все статусы или один). */
+export const listMyAdvertisements = async (page = 1, status?: Advertisement["status"]): Promise<Paged<Advertisement>> => {
+  const r = await apiFetch<Advertisement[]>("/users/me/advertisements", { query: { page, limit: 50, status } });
   return { items: r.data, meta: r.meta };
 };
 
