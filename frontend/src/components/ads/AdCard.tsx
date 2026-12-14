@@ -24,7 +24,9 @@ export function AdCard({ ad, layout = "grid", priority = false }: { ad: Advertis
       )}
     >
       <div className={cn("relative shrink-0", row ? "w-28" : "aspect-[4/3]")}>
-        <AdPoster ad={ad} className="absolute inset-0" priority={priority} />
+        <div className="absolute inset-0">
+          <AdPoster ad={ad} className="h-full w-full" priority={priority} />
+        </div>
         {!row && (
           <Badge tone="dark" className="absolute left-2 top-2">
             {AD_TYPE_LABEL[ad.type]}

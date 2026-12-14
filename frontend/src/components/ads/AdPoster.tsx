@@ -1,8 +1,8 @@
-import Image from "next/image";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 import { categoryIcon, tintFor } from "@/lib/categoryStyle";
 import type { AdType } from "@/types/domain";
+import { AdImage } from "./AdImage";
 
 export interface PosterAd {
   title: string;
@@ -12,28 +12,30 @@ export interface PosterAd {
 }
 
 /**
- * Превью объявления. Есть изображение (photo / graffiti, Cloudinary) — показываем его;
- * иначе рисуем «листовку на стене» (virtual_paper) или заглушку.
+ * Превью объявления. Есть изображение (photo / graffiti, Cloudinary) — показываем его целиком;
+ * если его нет или оно не загрузилось — «листовка на стене» (virtual_paper) или заглушка.
+ * Корневой элемент всегда relative: className задаёт размеры, но не position (absolute здесь не сработает).
  */
 export function AdPoster({ ad, className, large = false, priority = false }: { ad: PosterAd; className?: string; large?: boolean; priority?: boolean }) {
+  const placeholder = <PosterPlaceholder ad={ad} className={className} large={large} />;
+  if (!ad.imageUrl) return placeholder;
+
+  return (
+    <AdImage
+      src={ad.imageUrl}
+      alt={ad.title}
+      preload={priority}
+      sizes={large ? "(min-width: 1024px) 66vw, 100vw" : "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"}
+      className={className}
+      fallback={placeholder}
+    />
+  );
+}
+
+function PosterPlaceholder({ ad, className, large }: { ad: PosterAd; className?: string; large: boolean }) {
   const slug = ad.category?.slug ?? "other";
   const tint = tintFor(slug);
   const icon = categoryIcon(ad.category?.icon);
-
-  if (ad.imageUrl) {
-    return (
-      <div className={cn("relative overflow-hidden bg-ink-100", className)}>
-        <Image
-          src={ad.imageUrl}
-          alt={ad.title}
-          fill
-          preload={priority}
-          sizes={large ? "(min-width: 1024px) 66vw, 100vw" : "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"}
-          className="object-cover"
-        />
-      </div>
-    );
-  }
 
   if (ad.type === "graffiti") {
     return (

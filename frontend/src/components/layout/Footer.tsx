@@ -8,9 +8,10 @@ const COLUMNS = [
   { title: "Категории", links: DEFAULT_CATEGORY_SLUGS.slice(0, 5).map((slug) => [categoryLabel({ slug }), `/map?category=${slug}`]) },
 ] as const;
 
+/** Подвал — только на десктопе (≥ lg): на телефоне и планшете разделы доступны в нижней навигации. */
 export function Footer() {
   return (
-    <footer className="mt-12 border-t border-ink-200 bg-surface text-ink-500">
+    <footer className="mt-12 hidden border-t border-ink-200 bg-surface text-ink-500 lg:block">
       <Container className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-2">
           <Logo />

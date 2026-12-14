@@ -9,6 +9,7 @@ const PATHS = {
   user: "M20 21a8 8 0 0 0-16 0m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
   plus: "M12 5v14M5 12h14",
   chevronRight: "m9 6 6 6-6 6",
+  chevronLeft: "m15 6-6 6 6 6",
   chevronDown: "m6 9 6 6 6-6",
   arrowRight: "M5 12h14m-6-6 6 6-6 6",
   shield: "M12 3 4.5 6v6c0 4.5 3.2 7.9 7.5 9 4.3-1.1 7.5-4.5 7.5-9V6L12 3Zm-3.5 9 2.5 2.5 4.5-5",

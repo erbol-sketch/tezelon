@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CityMap } from "@/components/map/CityMap";
 import { Badge } from "@/components/ui/Badge";
+import { BackButton } from "@/components/ui/BackButton";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { categoryLabel } from "@/lib/categoryStyle";
@@ -24,7 +25,8 @@ export function AdDetailView({ ad }: { ad: Advertisement }) {
 
   return (
     <>
-      <nav aria-label="Навигация" className="mb-4 flex flex-wrap items-center gap-1 text-sm text-ink-500">
+      <nav aria-label="Навигация" className="mb-4 hidden flex-wrap items-center gap-1 text-sm text-ink-500 lg:flex">
+        <BackButton className="mr-3" />
         <Link href="/" className="hover:text-ink-900">Главная</Link>
         <Icon name="chevronRight" size={14} />
         {ad.category && (
@@ -37,8 +39,9 @@ export function AdDetailView({ ad }: { ad: Advertisement }) {
       </nav>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <article className="relative overflow-hidden rounded-card border border-ink-200 bg-surface shadow-card">
-          <AdPoster ad={ad} large priority className="aspect-[16/9]" />
+        {/* Телефон и планшет: от края до края, сразу под верхней панелью (-mt компенсирует отступ страницы) */}
+        <article className="relative -mx-4 -mt-4 min-w-0 overflow-hidden border-b border-ink-200 bg-surface sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-card lg:border lg:shadow-card">
+          <AdPoster ad={ad} large priority className="h-[60svh] max-h-[40rem] min-h-72 w-full" />
           <FavoriteButton adId={ad._id} className="absolute right-3 top-3" />
           <div className="p-5 sm:p-6">
             <div className="flex flex-wrap gap-2">

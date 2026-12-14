@@ -187,9 +187,10 @@ body {
  * Next 16 (Cache Components) не удаляет ушедшие страницы, а прячет их в <Activity>: React ставит их корневым
  * элементам style="display: none !important". Учитываем только видимый PageTitleBar (он — корневой элемент страницы),
  * иначе скрытый «Профиль» прятал бы шапку на главной.
+ * data-app-bar — панель «Назад» страницы объявления: тоже заменяет шапку на телефоне и планшете, но поиск на десктопе не трогает.
  */
 @media (width < 64rem) {
-  body:has([data-page-title]:not([style*="display: none"])) [data-site-header] {
+  body:has(:is([data-page-title], [data-app-bar]):not([style*="display: none"])) [data-site-header] {
     display: none;
   }
 }
