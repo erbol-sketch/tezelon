@@ -2,12 +2,12 @@ import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, Ma
 import { useImperativeHandle, useMemo, useRef } from "react";
 import { Linking, type NativeSyntheticEvent, StyleSheet, useWindowDimensions, View } from "react-native";
 import { T } from "@/components/ui";
-import { colors, fonts, radius } from "@/theme";
+import { fonts, radius, themed, useTheme } from "@/theme";
 import type { MarkerColor } from "@/types/domain";
 import type { MapCanvasProps, MapTarget } from "./MapCanvas";
 
-/** Бесплатный стиль OpenFreeMap: ключ и регистрация не нужны. SLA нет — при проблемах достаточно заменить этот адрес. */
-const MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+/** Бесплатные стили OpenFreeMap: ключ и регистрация не нужны. SLA нет — при проблемах достаточно заменить эти адреса. */
+const MAP_STYLE = { light: "https://tiles.openfreemap.org/styles/liberty", dark: "https://tiles.openfreemap.org/styles/dark" } as const;
 
 /** Атрибуция обязательна по условиям OpenMapTiles и OpenStreetMap — не удалять и не скрывать. */
 const ATTRIBUTION = [
@@ -16,13 +16,16 @@ const ATTRIBUTION = [
   { label: "© OpenStreetMap", url: "https://www.openstreetmap.org/copyright" },
 ];
 
-const MARKER: Record<MarkerColor, string> = { neutral: "#64748b", green: colors.brand600, orange: "#ea8a0c", red: colors.danger600 };
+/** Цвета загруженности одинаковы в обеих темах: число на маркере всегда белое. */
+const MARKER: Record<MarkerColor, string> = { neutral: "#64748b", green: "#0f7a42", orange: "#ea8a0c", red: "#dc3d43" };
 
 /** Масштаб, при котором область шириной delta градусов занимает ширину экрана (тайл MapLibre — 512 dp). */
 const zoomFor = (delta: number, width: number) => Math.log2((360 * width) / (512 * delta));
 
 export function MapCanvas({ ref, initial, items, showsUserLocation, topInset, bottomInset, onBoundsChange, onSelect, onPressEmpty }: MapCanvasProps) {
+  const styles = useStyles();
   const { width } = useWindowDimensions();
+  const { scheme } = useTheme();
   const cameraRef = useRef<CameraRef>(null);
   const sourceRef = useRef<GeoJSONSourceRef>(null);
   const ready = useRef(false);
@@ -87,7 +90,7 @@ export function MapCanvas({ ref, initial, items, showsUserLocation, topInset, bo
     <View style={StyleSheet.absoluteFill}>
       <Map
         style={StyleSheet.absoluteFill}
-        mapStyle={MAP_STYLE}
+        mapStyle={MAP_STYLE[scheme]}
         logo={false}
         scaleBar={false}
         attribution
@@ -114,7 +117,7 @@ export function MapCanvas({ ref, initial, items, showsUserLocation, topInset, bo
             id="ads-circle"
             type="circle"
             paint={{
-              "circle-color": ["case", ["has", "point_count"], colors.brand600, ["get", "color"]],
+              "circle-color": ["case", ["has", "point_count"], MARKER.green, ["get", "color"]],
               "circle-radius": ["case", ["has", "point_count"], 22, 13],
               "circle-stroke-color": ["case", ["has", "point_count"], "rgba(22, 163, 74, 0.25)", "#ffffff"],
               "circle-stroke-width": ["case", ["has", "point_count"], 6, 2],
@@ -148,7 +151,9 @@ export function MapCanvas({ ref, initial, items, showsUserLocation, topInset, bo
   );
 }
 
-const styles = StyleSheet.create({
-  attribution: { position: "absolute", left: 8, flexDirection: "row", gap: 6, backgroundColor: "rgba(255, 255, 255, 0.8)", borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3 },
-  attributionText: { color: colors.ink700, fontFamily: fonts.medium, fontSize: 11, lineHeight: 14 },
-});
+const useStyles = themed(({ colors }) =>
+  StyleSheet.create({
+    attribution: { position: "absolute", left: 8, flexDirection: "row", gap: 6, backgroundColor: colors.glass, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 3 },
+    attributionText: { color: colors.ink700, fontFamily: fonts.medium, fontSize: 11, lineHeight: 14 },
+  }),
+);

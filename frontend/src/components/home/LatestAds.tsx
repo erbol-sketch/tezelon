@@ -1,6 +1,8 @@
 import { AdCard } from "@/components/ads/AdCard";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState, ErrorState } from "@/components/ui/States";
+import { T } from "@/i18n";
+import { plainError } from "@/lib/api/errors";
 import { listAdvertisements } from "@/services/advertisements.service";
 
 /** Серверный компонент: свежие объявления из GET /advertisements. */
@@ -9,16 +11,16 @@ export async function LatestAds() {
     (result) => ({ result, error: null }),
     (error: unknown) => ({ result: null, error }),
   );
-  if (!outcome.result) return <ErrorState error={outcome.error} />;
+  if (!outcome.result) return <ErrorState error={plainError(outcome.error)} />;
   const { result } = outcome;
 
   if (result.items.length === 0) {
     return (
       <EmptyState
         icon="paper"
-        title="Объявлений пока нет"
-        text="Станьте первым: выберите поверхность на карте и разместите объявление."
-        action={<ButtonLink href="/publish">Разместить объявление</ButtonLink>}
+        title={<T k="home.emptyTitle" />}
+        text={<T k="home.emptyText" />}
+        action={<ButtonLink href="/publish"><T k="common.postAd" /></ButtonLink>}
       />
     );
   }

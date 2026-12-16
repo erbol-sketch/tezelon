@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Alert } from "@/components/ui/States";
+import { useI18n } from "@/i18n";
+import type { MessageKey } from "@/i18n/shared";
 
 const MAX_SIDE = 1600; // уменьшаем снимок: лимит загрузки backend — 5 МБ
 
@@ -13,9 +15,10 @@ const MAX_SIDE = 1600; // уменьшаем снимок: лимит загру
  * Камера и геолокация работают только в защищённом контексте (https или localhost).
  */
 export function CameraCapture({ onCapture, busy }: { onCapture: (image: Blob) => void; busy: boolean }) {
+  const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.srcObject = stream;
@@ -25,13 +28,13 @@ export function CameraCapture({ onCapture, busy }: { onCapture: (image: Blob) =>
   const start = async () => {
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError("Камера недоступна в этом браузере. Нужен https или localhost.");
+      setError("camera.noBrowser");
       return;
     }
     try {
       setStream(await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }));
     } catch {
-      setError("Нет доступа к камере. Разрешите его в настройках браузера.");
+      setError("camera.denied");
     }
   };
 
@@ -53,23 +56,23 @@ export function CameraCapture({ onCapture, busy }: { onCapture: (image: Blob) =>
         {!stream && (
           <div className="p-6 text-center text-ink-300">
             <Icon name="camera" size={40} className="mx-auto" />
-            <p className="mt-2 text-sm">Наведите камеру на поверхность, где будет висеть объявление</p>
+            <p className="mt-2 text-sm">{t("camera.aim")}</p>
           </div>
         )}
       </div>
       {error && (
         <div className="mt-3">
-          <Alert>{error}</Alert>
+          <Alert>{t(error)}</Alert>
         </div>
       )}
       <div className="mt-3">
         {stream ? (
           <Button size="lg" className="w-full" onClick={shoot} disabled={busy}>
-            <Icon name="camera" size={18} /> {busy ? "Проверяем местоположение…" : "Сделать снимок"}
+            <Icon name="camera" size={18} /> {busy ? t("gps.searching") : t("camera.shoot")}
           </Button>
         ) : (
           <Button size="lg" className="w-full" onClick={() => void start()}>
-            <Icon name="camera" size={18} /> Включить камеру
+            <Icon name="camera" size={18} /> {t("camera.turnOn")}
           </Button>
         )}
       </div>

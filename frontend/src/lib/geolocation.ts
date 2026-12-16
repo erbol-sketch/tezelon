@@ -1,10 +1,12 @@
+import { LocalizedError } from "@/i18n/shared";
+
 /** Геолокация браузера (Promise-обёртка) с понятными сообщениями об ошибках. */
-export class GeoError extends Error {}
+export class GeoError extends LocalizedError {}
 
 export const getPosition = (): Promise<GeolocationPosition> =>
   new Promise((resolve, reject) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      reject(new GeoError("Браузер не поддерживает геолокацию."));
+      reject(new GeoError("geo.noBrowser"));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -13,10 +15,10 @@ export const getPosition = (): Promise<GeolocationPosition> =>
         reject(
           new GeoError(
             e.code === e.PERMISSION_DENIED
-              ? "Доступ к геолокации запрещён. Разрешите его в настройках браузера."
+              ? "geo.denied"
               : e.code === e.TIMEOUT
-                ? "Не удалось определить местоположение вовремя. Попробуйте на открытом месте."
-                : "Местоположение недоступно.",
+                ? "geo.timeout"
+                : "geo.unavailable",
           ),
         ),
       // свежие координаты высокой точности: кэшированная позиция не подходит для проверки присутствия

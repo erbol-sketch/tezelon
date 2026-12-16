@@ -4,8 +4,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdGrid } from "@/components/AdGrid";
 import { EmptyState, T } from "@/components/ui";
 import { useFavorites } from "@/hooks/useFavorites";
+import { useI18n } from "@/i18n";
 
 export default function FavoritesScreen() {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { items } = useFavorites();
@@ -17,15 +19,15 @@ export default function FavoritesScreen() {
         columns={width >= 700 ? 3 : 2}
         header={
           <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 6, paddingBottom: 8 }}>
-            <T v="h1">Избранное</T>
+            <T v="h1">{t("nav.favorites")}</T>
           </View>
         }
         empty={
           <EmptyState
             icon="heart-outline"
-            title="Пока пусто"
-            text="Нажмите на сердечко на карточке, чтобы сохранить объявление."
-            action={{ title: "Смотреть объявления", onPress: () => router.navigate("/") }}
+            title={t("favorites.empty")}
+            text={t("favorites.emptyText")}
+            action={{ title: t("favorites.browse"), onPress: () => router.navigate("/") }}
           />
         }
       />

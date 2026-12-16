@@ -9,8 +9,8 @@ import { getMapLocations } from "@/api/services";
 import { CategorySelect } from "@/components/CategorySelect";
 import { type MapBounds, MapCanvas, type MapCanvasRef, type MapTarget } from "@/components/map/MapCanvas";
 import { T } from "@/components/ui";
-import { pluralize } from "@/lib/format";
-import { colors, fonts, radius, shadow } from "@/theme";
+import { placeName, useI18n } from "@/i18n";
+import { fonts, radius, shadow, themed, useTheme } from "@/theme";
 import type { MapLocation } from "@/types/domain";
 
 /** Ташкент — стартовая область, пока нет координат пользователя. */
@@ -27,6 +27,9 @@ const bboxOf = ([west, south, east, north]: MapBounds) =>
   [clamp(west, 180), clamp(south, 90), clamp(east, 180), clamp(north, 90)].map((n) => n.toFixed(5)).join(",");
 
 export default function MapScreen() {
+  const { t } = useI18n();
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const mapRef = useRef<MapCanvasRef>(null);
   const [bounds, setBounds] = useState<MapBounds>(INITIAL_BOUNDS);
@@ -105,11 +108,11 @@ export default function MapScreen() {
         <View pointerEvents="box-none" style={styles.filters}>
           <CategorySelect value={categoryId} onChange={changeCategory} style={styles.pill} />
           <View style={styles.pill}>
-            {loading ? <ActivityIndicator size="small" color={colors.brand600} /> : <Ionicons name="location" size={16} color={colors.brand600} />}
-            <T v="label">{failed ? "Не удалось загрузить" : items.length ? pluralize(items.length, ["место", "места", "мест"]) : loading ? "Загрузка…" : "Здесь пока пусто"}</T>
+            {loading ? <ActivityIndicator size="small" color={colors.brandFg} /> : <Ionicons name="location" size={16} color={colors.brandFg} />}
+            <T v="label">{failed ? t("map.loadFailedShort") : items.length ? t("common.places", { n: items.length }) : loading ? t("common.loading") : t("map.emptyHere")}</T>
           </View>
         </View>
-        <Pressable accessibilityLabel="Моё местоположение" onPress={locateMe} style={styles.round}>
+        <Pressable accessibilityLabel={t("map.myLocation")} onPress={locateMe} style={styles.round}>
           <Ionicons name="locate" size={22} color={colors.ink900} />
         </Pressable>
       </View>
@@ -117,11 +120,10 @@ export default function MapScreen() {
       {selected && (
         <View onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)} style={[styles.sheet, { paddingBottom: 12 }]}>
           <T v="title" numberOfLines={1}>
-            {selected.name}
+            {placeName(t, selected.name)}
           </T>
           <T v="caption" numberOfLines={1}>
-            {pluralize(selected.activeAdvertisementsCount, ["объявление", "объявления", "объявлений"])}
-            {categoryId ? " в категории" : ` из ${selected.maxAdvertisements}`}
+            {t(categoryId ? "map.adsInCategory" : "map.adsOfMax", { ads: t("common.ads", { n: selected.activeAdvertisementsCount }), max: selected.maxAdvertisements })}
           </T>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 10 }}>
             {selected.previews.map((p) => (
@@ -139,12 +141,14 @@ export default function MapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  top: { position: "absolute", left: 12, right: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  filters: { flexShrink: 1, alignItems: "flex-start", gap: 8 },
-  pill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.surface, borderRadius: radius.full, paddingHorizontal: 14, height: 40, ...shadow.card },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", ...shadow.card },
-  sheet: { position: "absolute", left: 12, right: 12, bottom: 12, backgroundColor: colors.surface, borderRadius: radius.xl, padding: 16, ...shadow.card },
-  preview: { width: 110, gap: 6 },
-  previewImg: { width: 110, height: 110, borderRadius: radius.md, backgroundColor: colors.ink50, overflow: "hidden" },
-});
+const useStyles = themed(({ colors }) =>
+  StyleSheet.create({
+    top: { position: "absolute", left: 12, right: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+    filters: { flexShrink: 1, alignItems: "flex-start", gap: 8 },
+    pill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.surface, borderRadius: radius.full, paddingHorizontal: 14, height: 40, ...shadow.card },
+    round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", ...shadow.card },
+    sheet: { position: "absolute", left: 12, right: 12, bottom: 12, backgroundColor: colors.surface, borderRadius: radius.xl, padding: 16, ...shadow.card },
+    preview: { width: 110, gap: 6 },
+    previewImg: { width: 110, height: 110, borderRadius: radius.md, backgroundColor: colors.ink50, overflow: "hidden" },
+  }),
+);

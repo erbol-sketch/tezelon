@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/cn";
 import type { MarkerColor } from "@/types/domain";
 
@@ -28,13 +31,14 @@ export function SurfaceMarker({
   dimmed: boolean;
   onSelect: () => void;
 }) {
+  const { t } = useI18n();
   const fill = FILL[color ?? "neutral"];
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      aria-label={`${name}: ${count} объявлений`}
+      aria-label={t("map.markerLabel", { name, ads: t("common.ads", { n: count }) })}
       style={{ left: `${x}%`, top: `${y}%` }}
       className={cn(
         "group absolute -translate-x-1/2 -translate-y-full transition-[opacity,transform] duration-200",
@@ -61,9 +65,10 @@ export const LOAD_LEGEND: Array<{ color: MarkerColor; label: string }> = [
 ];
 
 export function MarkerLegend({ className }: { className?: string }) {
+  const { t } = useI18n();
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-surface/95 px-3 py-2 text-xs font-semibold text-ink-700 shadow-card", className)}>
-      <span className="text-ink-500">Объявлений на поверхности:</span>
+      <span className="text-ink-500">{t("map.legend")}</span>
       {LOAD_LEGEND.map((l) => (
         <span key={l.color} className="inline-flex items-center gap-1">
           <span className={cn("h-2.5 w-2.5 rounded-full", FILL[l.color])} /> {l.label}

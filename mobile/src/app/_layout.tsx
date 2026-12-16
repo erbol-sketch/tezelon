@@ -2,11 +2,13 @@ import { Onest_500Medium, Onest_600SemiBold, Onest_700Bold, Onest_800ExtraBold, 
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/hooks/useAuth";
 import { FavoritesProvider } from "@/hooks/useFavorites";
-import { colors, fonts } from "@/theme";
+import { useI18n } from "@/i18n";
+import { loadPreferences } from "@/lib/preferences";
+import { fonts, useTheme } from "@/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -14,17 +16,32 @@ export default function RootLayout() {
   // Onest встроен в приложение: без загрузки из сети и без «прыжка» шрифта после старта
   const [loaded, error] = useFonts({ Onest_500Medium, Onest_600SemiBold, Onest_700Bold, Onest_800ExtraBold });
 
-  useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync().catch(() => undefined);
-  }, [loaded, error]);
+  // Сохранённые тема и язык читаются под заставкой: первый кадр сразу в нужном виде
+  const [prefsReady, setPrefsReady] = useState(false);
+  const ready = prefsReady && (loaded || !!error);
 
-  if (!loaded && !error) return null;
+  useEffect(() => {
+    loadPreferences().finally(() => setPrefsReady(true));
+  }, []);
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+
+  if (!ready) return null;
+
+  return <App />;
+}
+
+function App() {
+  const { t } = useI18n();
+  const { colors, scheme } = useTheme();
 
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <FavoritesProvider>
-          <StatusBar style="dark" />
+          <StatusBar style={scheme === "dark" ? "light" : "dark"} />
           <Stack
             screenOptions={{
               headerTintColor: colors.ink900,
@@ -37,19 +54,19 @@ export default function RootLayout() {
           >
             <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="ads/[id]" options={{ title: "Объявление" }} />
-            <Stack.Screen name="notifications" options={{ title: "Уведомления" }} />
-            <Stack.Screen name="my-ads" options={{ title: "Мои объявления" }} />
-            <Stack.Screen name="profile-edit" options={{ title: "Редактирование профиля" }} />
-            <Stack.Screen name="settings" options={{ title: "Настройки и безопасность" }} />
-            <Stack.Screen name="admin/index" options={{ title: "Админ-панель" }} />
-            <Stack.Screen name="admin/moderation" options={{ title: "Модерация" }} />
-            <Stack.Screen name="admin/reports" options={{ title: "Жалобы" }} />
-            <Stack.Screen name="admin/locations" options={{ title: "Поверхности" }} />
-            <Stack.Screen name="admin/users" options={{ title: "Пользователи" }} />
-            <Stack.Screen name="admin/broadcast" options={{ title: "Рассылка" }} />
-            <Stack.Screen name="login" options={{ title: "Вход", presentation: "modal" }} />
-            <Stack.Screen name="register" options={{ title: "Регистрация", presentation: "modal" }} />
+            <Stack.Screen name="ads/[id]" options={{ title: t("title.ad") }} />
+            <Stack.Screen name="notifications" options={{ title: t("notifications.title") }} />
+            <Stack.Screen name="my-ads" options={{ title: t("profile.myAds") }} />
+            <Stack.Screen name="profile-edit" options={{ title: t("title.editProfile") }} />
+            <Stack.Screen name="settings" options={{ title: t("settings.titleSecurity") }} />
+            <Stack.Screen name="admin/index" options={{ title: t("admin.title") }} />
+            <Stack.Screen name="admin/moderation" options={{ title: t("admin.moderation") }} />
+            <Stack.Screen name="admin/reports" options={{ title: t("admin.reports") }} />
+            <Stack.Screen name="admin/locations" options={{ title: t("admin.locations") }} />
+            <Stack.Screen name="admin/users" options={{ title: t("admin.users") }} />
+            <Stack.Screen name="admin/broadcast" options={{ title: t("admin.broadcast") }} />
+            <Stack.Screen name="login" options={{ title: t("title.signIn"), presentation: "modal" }} />
+            <Stack.Screen name="register" options={{ title: t("title.register"), presentation: "modal" }} />
             <Stack.Screen name="publish" options={{ headerShown: false, presentation: "fullScreenModal", gestureEnabled: false }} />
           </Stack>
         </FavoritesProvider>

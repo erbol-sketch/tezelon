@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/components/ui";
-import { colors, radius } from "@/theme";
+import { radius, useTheme } from "@/theme";
 
 /** Экран-форма: прокрутка, отступ под клавиатуру и Safe Area. */
 export function FormScreen({ children }: { children: ReactNode }) {
@@ -17,6 +17,7 @@ export function FormScreen({ children }: { children: ReactNode }) {
 }
 
 export function FormMessage({ text, tone = "error" }: { text: string | null; tone?: "error" | "success" }) {
+  const { colors } = useTheme();
   if (!text) return null;
   const ok = tone === "success";
   return (

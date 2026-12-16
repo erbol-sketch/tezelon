@@ -3,8 +3,9 @@ import { AdminGuard } from "@/components/admin/AdminGuard";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { Container } from "@/components/ui/Container";
 import { Icon } from "@/components/ui/Icon";
+import { T } from "@/i18n";
 
-export const metadata: Metadata = { title: { default: "Администрирование", template: "%s · Админ · TezElon" }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { default: "Админ-панель", template: "%s · Админ · TezElon" }, robots: { index: false, follow: false } };
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
@@ -12,7 +13,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
       <AdminGuard>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-xl font-extrabold tracking-tight sm:text-2xl">
-            <Icon name="shield" size={24} className="text-brand-700" /> Администрирование
+            <Icon name="shield" size={24} className="text-brand-700" /> <T k="admin.title" />
           </h1>
           <AdminNav />
         </div>

@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
+import { useI18n } from "@/i18n";
 import type { User } from "@/types/domain";
-
-const ROLE_LABEL: Record<User["role"], string> = { user: "Пользователь", admin: "Администратор" };
 
 function Avatar({ user }: { user: User }) {
   const [failed, setFailed] = useState(false);
@@ -20,14 +19,15 @@ function Avatar({ user }: { user: User }) {
 
 /** Карточка пользователя: аватар (или первая буква имени), имя, телефон, тип аккаунта. */
 export function UserCard({ user }: { user: User }) {
+  const { t } = useI18n();
   return (
-    <section className="flex items-center gap-4 rounded-card border border-ink-200 bg-surface p-4 shadow-card sm:p-5" aria-label="Пользователь">
+    <section className="flex items-center gap-4 rounded-card border border-ink-200 bg-surface p-4 shadow-card sm:p-5" aria-label={t("profile.roleUser")}>
       <Avatar user={user} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-lg font-extrabold leading-tight">{user.name || user.username}</p>
-        <p className="mt-0.5 truncate text-sm text-ink-500">{user.phone || "Телефон не указан"}</p>
+        <p className="mt-0.5 truncate text-sm text-ink-500">{user.phone || t("profile.noPhone")}</p>
         <Badge tone={user.role === "admin" ? "brand" : "neutral"} className="mt-2">
-          {ROLE_LABEL[user.role]}
+          {t(user.role === "admin" ? "profile.roleAdmin" : "profile.roleUser")}
         </Badge>
       </div>
     </section>

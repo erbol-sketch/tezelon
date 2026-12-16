@@ -7,23 +7,22 @@ import { AdminList, Badge, parts, Toggle, Warning } from "@/components/admin/par
 import { Button, Card, Field, T } from "@/components/ui";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { useQuery } from "@/hooks/useQuery";
-import { formatDateTime, pluralize } from "@/lib/format";
-import { colors } from "@/theme";
+import { useI18n } from "@/i18n";
+import { useTheme } from "@/theme";
 
 const TITLE_MIN = 3;
 const TITLE_MAX = 100;
 const MESSAGE_MAX = 1000;
-const STATUS = {
-  completed: { text: "Доставлено", tone: "brand" },
-  sending: { text: "Отправляется", tone: "warning" },
-  failed: { text: "Ошибка", tone: "danger" },
-} as const;
+const TONE = { completed: "brand", sending: "warning", failed: "danger" } as const;
 
 /** Новый для каждого нового текста, тот же — для повтора того же текста (backend не отправит его дважды). */
 const newKey = () => `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-const recipients = (n: number) => pluralize(n, ["получатель", "получателя", "получателей"]);
 
 function Broadcasts() {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const { colors } = useTheme();
+  const recipients = (n: number) => t("common.recipients", { n });
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [key, setKey] = useState(newKey);
@@ -54,28 +53,28 @@ function Broadcasts() {
     setMessage("");
     setKey(newKey());
     setFailed(false);
-    setFlash(sent.status === "completed" ? `Уведомление отправлено: ${recipients(sent.recipientsCount)}.` : "Рассылка принята, доставка продолжается. Статус — в истории.");
+    setFlash(sent.status === "completed" ? t("bc.sent", { recipients: recipients(sent.recipientsCount) }) : t("bc.accepted"));
     history.refetch();
   };
 
   const form = (
     <View style={{ gap: 16 }}>
       <Card style={{ gap: 14 }}>
-        <T v="h2">Новое уведомление</T>
-        <T v="caption">Придёт всем пользователям в раздел «Уведомления».</T>
-        <Field label={`Заголовок (${title.length}/${TITLE_MAX})`} value={title} onChangeText={edit(setTitle)} maxLength={TITLE_MAX} />
-        <Field label={`Сообщение (${message.length}/${MESSAGE_MAX})`} value={message} onChangeText={edit(setMessage)} maxLength={MESSAGE_MAX} multiline style={parts.area} />
-        <Button title="Проверить и отправить" icon="megaphone-outline" disabled={title.trim().length < TITLE_MIN || !message.trim()} onPress={review} />
+        <T v="h2">{t("bc.new")}</T>
+        <T v="caption">{t("bc.newText")}</T>
+        <Field label={`${t("bc.title")} (${title.length}/${TITLE_MAX})`} value={title} onChangeText={edit(setTitle)} maxLength={TITLE_MAX} />
+        <Field label={`${t("bc.message")} (${message.length}/${MESSAGE_MAX})`} value={message} onChangeText={edit(setMessage)} maxLength={MESSAGE_MAX} multiline style={parts.area} />
+        <Button title={t("bc.review")} icon="megaphone-outline" disabled={title.trim().length < TITLE_MIN || !message.trim()} onPress={review} />
       </Card>
-      <T v="h2">История рассылок</T>
+      <T v="h2">{t("bc.history")}</T>
     </View>
   );
 
   const card = (b: Broadcast) => (
     <Card style={{ gap: 8 }}>
       <View style={parts.row}>
-        <Badge text={STATUS[b.status].text} tone={STATUS[b.status].tone} />
-        <T v="caption">{formatDateTime(b.createdAt)}</T>
+        <Badge text={t(`bc.${b.status}`)} tone={TONE[b.status]} />
+        <T v="caption">{i18n.dateTime(b.createdAt)}</T>
       </View>
       <T v="title">{b.title}</T>
       <T style={{ color: colors.ink700 }}>{b.message}</T>
@@ -88,11 +87,11 @@ function Broadcasts() {
 
   return (
     <>
-      <AdminList query={history} renderItem={card} header={form} flash={flash} empty={{ icon: "megaphone-outline", title: "Рассылок пока не было" }} />
+      <AdminList query={history} renderItem={card} header={form} flash={flash} empty={{ icon: "megaphone-outline", title: t("bc.none") }} />
       {confirming && (
         <ConfirmSheet
-          title="Отправить всем пользователям?"
-          confirmTitle="Отправить всем"
+          title={t("bc.confirmTitle")}
+          confirmTitle={t("bc.sendAll")}
           danger
           disabled={!understood}
           onConfirm={send}
@@ -103,7 +102,7 @@ function Broadcasts() {
           onClose={() => setConfirming(false)}
         >
           <Warning
-            text={`Это реальная отправка: уведомление сразу получат все пользователи TezElon${users.data === undefined ? "" : ` (зарегистрировано: ${users.data}, заблокированные не получат)`}. Отменить или удалить рассылку нельзя.`}
+            text={`${t("bc.warning")}${users.data === undefined ? "" : ` ${t("bc.warningCount", { n: users.data })}`}`}
           />
           <Card style={{ gap: 6, backgroundColor: colors.ink50 }}>
             <T v="title">{title.trim()}</T>
@@ -111,10 +110,10 @@ function Broadcasts() {
           </Card>
           {failed && (
             <T v="caption">
-              Рассылка могла уйти, даже если ответ не пришёл. Повтор с тем же текстом на этом экране не создаст вторую. Если выйдете или измените текст, сначала проверьте историю.
+              {t("bc.maybeSent")}
             </T>
           )}
-          <Toggle title="Понимаю, что уведомление уйдёт всем пользователям" value={understood} onChange={setUnderstood} />
+          <Toggle title={t("bc.understand")} value={understood} onChange={setUnderstood} />
         </ConfirmSheet>
       )}
     </>

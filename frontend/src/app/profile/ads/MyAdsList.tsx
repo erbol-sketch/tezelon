@@ -9,21 +9,21 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { categoryLabel } from "@/lib/categoryStyle";
+import { useI18n } from "@/i18n";
+import { categoryName, type MessageKey, placeName, rejectReason } from "@/i18n/shared";
 import { cn } from "@/lib/cn";
-import { formatDate } from "@/lib/format";
 import { listMyAdvertisements } from "@/services/advertisements.service";
 import type { Advertisement, User } from "@/types/domain";
 
 type Status = Advertisement["status"];
 
 /** Фильтр GET /users/me/advertisements?status=; «Все» — полная история публикаций. */
-const FILTERS: Array<{ status?: Status; label: string }> = [
-  { label: "Все" },
-  { status: "active", label: "Опубликованные" },
-  { status: "pending", label: "На модерации" },
-  { status: "rejected", label: "Отклонённые" },
-  { status: "expired", label: "Истёкшие" },
+const FILTERS: Array<{ status?: Status; label: MessageKey }> = [
+  { label: "common.all" },
+  { status: "active", label: "myAds.active" },
+  { status: "pending", label: "adStatus.pending" },
+  { status: "rejected", label: "myAds.rejected" },
+  { status: "expired", label: "myAds.expired" },
 ];
 
 export function MyAdsList() {
@@ -37,11 +37,13 @@ export function MyAdsList() {
 }
 
 function List({ user, status }: { user: User; status?: Status }) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const mine = useApiQuery(`my-ads:${user._id}:${status ?? "all"}`, () => listMyAdvertisements(1, status));
 
   return (
     <>
-      <nav aria-label="Статус" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <nav aria-label={t("myAds.statusLabel")} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
         {FILTERS.map((f) => {
           const active = f.status === status;
           return (
@@ -56,7 +58,7 @@ function List({ user, status }: { user: User; status?: Status }) {
                 active ? "border-brand-600 bg-brand-600 text-white" : "border-ink-200 bg-surface text-ink-700 hover:border-ink-300",
               )}
             >
-              {f.label}
+              {t(f.label)}
             </Link>
           );
         })}
@@ -67,11 +69,11 @@ function List({ user, status }: { user: User; status?: Status }) {
       {mine.data && mine.data.items.length === 0 && (
         <EmptyState
           icon="paper"
-          title="Объявлений нет"
-          text={status ? "В этом статусе пока ничего нет." : "Выберите поверхность на карте и разместите первое объявление."}
+          title={t("myAds.none")}
+          text={status ? t("myAds.noneInStatus") : t("myAds.first")}
           action={
             <ButtonLink href="/publish">
-              <Icon name="plus" size={16} /> Разместить
+              <Icon name="plus" size={16} /> {t("nav.create")}
             </ButtonLink>
           }
         />
@@ -85,10 +87,10 @@ function List({ user, status }: { user: User; status?: Status }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{ad.title}</span>
                   <span className="block truncate text-xs text-ink-500">
-                    {categoryLabel(ad.category)} · {ad.location?.name ?? "—"} · {formatDate(ad.createdAt)}
+                    {categoryName(t, ad.category)} · {ad.location ? placeName(t, ad.location.name) : "—"} · {i18n.date(ad.createdAt)}
                   </span>
                   {ad.status === "rejected" && ad.moderation?.reason && (
-                    <span className="mt-0.5 block truncate text-xs text-danger-600">Причина: {ad.moderation.reason}</span>
+                    <span className="mt-0.5 block truncate text-xs text-danger-600">{t("myAds.reason", { reason: rejectReason(t, ad.moderation.reason) })}</span>
                   )}
                 </span>
                 <StatusBadge status={ad.status} />

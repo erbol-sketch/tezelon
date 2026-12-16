@@ -8,12 +8,15 @@ import { Button, Card, ErrorState, Loading, T } from "@/components/ui";
 import { useFavorites } from "@/hooks/useFavorites";
 import { useQuery } from "@/hooks/useQuery";
 import { WEB_URL } from "@/lib/config";
-import { AD_TYPE_LABEL, daysLeft, formatDate, pluralize, SURFACE_TYPE_LABEL } from "@/lib/format";
-import { colors, radius } from "@/theme";
-
-const STATUS_LABEL = { pending: "На модерации", active: "Активно", rejected: "Отклонено", deleted: "Удалено", expired: "Истекло" } as const;
+import { categoryName, placeName, rejectReason, useI18n } from "@/i18n";
+import { daysLeft } from "@/lib/format";
+import { radius, themed, useTheme } from "@/theme";
 
 export default function AdDetailsScreen() {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -37,13 +40,13 @@ export default function AdDetailsScreen() {
   };
 
   const rows: [string, string | undefined][] = [
-    ["Категория", a.category?.name],
-    ["Формат", AD_TYPE_LABEL[a.type]],
-    ["Место", a.location ? [a.location.name, a.location.address].filter(Boolean).join(", ") : undefined],
-    ["Поверхность", a.location ? SURFACE_TYPE_LABEL[a.location.surfaceType] : undefined],
-    ["Размещено", a.activatedAt ? formatDate(a.activatedAt) : formatDate(a.createdAt)],
-    ["Срок", left === null ? undefined : left === 0 ? "Истекает сегодня" : `Ещё ${pluralize(left, ["день", "дня", "дней"])}`],
-    ["Автор", author?.name],
+    [t("category.one"), categoryName(t, a.category)],
+    [t("ad.format"), t(`adType.${a.type}`)],
+    [t("ad.place"), a.location ? [placeName(t, a.location.name), a.location.address].filter(Boolean).join(", ") : undefined],
+    [t("ad.surface"), a.location ? t(`surface.${a.location.surfaceType}`) : undefined],
+    [t("ad.posted"), i18n.date(a.activatedAt ?? a.createdAt)],
+    [t("ad.term"), left === null ? undefined : left === 0 ? t("ad.expiresToday") : t("ad.daysLeft", { n: left })],
+    [t("ad.author"), author?.name],
   ];
 
   return (
@@ -52,10 +55,10 @@ export default function AdDetailsScreen() {
         options={{
           headerRight: () => (
             <View style={{ flexDirection: "row", gap: 18 }}>
-              <Pressable hitSlop={8} accessibilityLabel="Поделиться" onPress={() => Share.share({ message: `${a.title}\n${WEB_URL}/ads/${a._id}` })}>
+              <Pressable hitSlop={8} accessibilityLabel={t("ad.share")} onPress={() => Share.share({ message: `${a.title}\n${WEB_URL}/ads/${a._id}` })}>
                 <Ionicons name="share-outline" size={23} color={colors.ink900} />
               </Pressable>
-              <Pressable hitSlop={8} accessibilityLabel={fav ? "Убрать из избранного" : "В избранное"} onPress={() => toggle(a)}>
+              <Pressable hitSlop={8} accessibilityLabel={fav ? t("ad.favRemove") : t("ad.favAdd")} onPress={() => toggle(a)}>
                 <Ionicons name={fav ? "heart" : "heart-outline"} size={23} color={fav ? colors.danger600 : colors.ink900} />
               </Pressable>
             </View>
@@ -74,8 +77,7 @@ export default function AdDetailsScreen() {
           {a.status !== "active" && (
             <View style={styles.status}>
               <T v="label" style={{ color: colors.warning600 }}>
-                {STATUS_LABEL[a.status]}
-                {a.moderation?.reason ? `: ${a.moderation.reason}` : ""}
+                {a.moderation?.reason ? t("ad.statusWithReason", { status: t(`adStatus.${a.status}`), reason: rejectReason(t, a.moderation.reason) }) : t(`adStatus.${a.status}`)}
               </T>
             </View>
           )}
@@ -93,15 +95,17 @@ export default function AdDetailsScreen() {
                 </View>
               ))}
           </Card>
-          {coords && <Button title="Построить маршрут" icon="navigate-outline" variant="secondary" onPress={openRoute} />}
+          {coords && <Button title={t("ad.route")} icon="navigate-outline" variant="secondary" onPress={openRoute} />}
         </View>
       </ScrollView>
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  media: { backgroundColor: colors.ink50, alignItems: "center", justifyContent: "center" },
-  status: { alignSelf: "flex-start", backgroundColor: colors.warning50, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6 },
-  row: { flexDirection: "row", gap: 12 },
-});
+const useStyles = themed(({ colors }) =>
+  StyleSheet.create({
+    media: { backgroundColor: colors.ink50, alignItems: "center", justifyContent: "center" },
+    status: { alignSelf: "flex-start", backgroundColor: colors.warning50, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6 },
+    row: { flexDirection: "row", gap: 12 },
+  }),
+);

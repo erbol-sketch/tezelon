@@ -10,22 +10,24 @@ import { Button, EmptyState, ErrorState, Field, Loading, T } from "@/components/
 import { type AdDraft, usePublish } from "@/features/publish/PublishContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@/hooks/useQuery";
-import { errorMessage } from "@/lib/errors";
+import { categoryName, errorMessage, type MessageKey, useI18n } from "@/i18n";
 import { toUploadJpeg } from "@/lib/image";
-import { AD_TYPE_LABEL } from "@/lib/format";
-import { colors, fonts, radius } from "@/theme";
+import { fonts, radius, themed, useTheme } from "@/theme";
 import type { AdType } from "@/types/domain";
 
-const TYPES: { type: AdType; icon: "document-text-outline" | "image-outline" | "color-palette-outline"; hint: string }[] = [
-  { type: "virtual_paper", icon: "document-text-outline", hint: "Текст на листовке" },
-  { type: "photo", icon: "image-outline", hint: "Ваше изображение" },
-  { type: "graffiti", icon: "color-palette-outline", hint: "Рисунок на стене" },
+const TYPES: { type: AdType; icon: "document-text-outline" | "image-outline" | "color-palette-outline"; hint: MessageKey }[] = [
+  { type: "virtual_paper", icon: "document-text-outline", hint: "adType.virtual_paperHint" },
+  { type: "photo", icon: "image-outline", hint: "adType.photoHint" },
+  { type: "graffiti", icon: "color-palette-outline", hint: "adType.graffitiHint" },
 ];
 const NEEDS_IMAGE: AdType[] = ["photo", "graffiti"];
 const DURATIONS = [7, 14, 30];
 
 /** Шаг 1: данные объявления. Сессия публикации открывается здесь — изображение объявления загружается в неё. */
 export default function PublishDetailsScreen() {
+  const { t } = useI18n();
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { status } = useAuth();
   const { draft, setDraft, session, setSession } = usePublish();
   const categories = useQuery("categories", () => getCategories());
@@ -42,7 +44,7 @@ export default function PublishDetailsScreen() {
 
   if (status === "loading") return <Loading />;
   if (status !== "authenticated")
-    return <EmptyState icon="person-outline" title="Войдите в аккаунт" text="Размещать объявления могут только зарегистрированные пользователи." action={{ title: "Войти", onPress: () => router.push("/login") }} />;
+    return <EmptyState icon="person-outline" title={t("auth.signInTitle")} text={t("publish.onlyUsers")} action={{ title: t("auth.signIn"), onPress: () => router.push("/login") }} />;
   if (categories.loading) return <Loading />;
   if (categories.error) return <ErrorState error={categories.error} onRetry={categories.refetch} />;
 
@@ -55,14 +57,14 @@ export default function PublishDetailsScreen() {
       setImage({ uri: await toUploadJpeg(a.uri, 2048, a.width, a.height), mime: "image/jpeg" });
       setError(null);
     } catch {
-      setError("Не удалось открыть изображение. Выберите другое.");
+      setError(t("publish.badImage"));
     }
   };
 
   const next = async () => {
-    if (title.trim().length < 3) return setError("Название — минимум 3 символа.");
-    if (!categoryId) return setError("Выберите категорию.");
-    if (NEEDS_IMAGE.includes(type) && !image) return setError("Для этого формата добавьте изображение.");
+    if (title.trim().length < 3) return setError(t("publish.shortTitle"));
+    if (!categoryId) return setError(t("publish.needCategory"));
+    if (NEEDS_IMAGE.includes(type) && !image) return setError(t("publish.needImage"));
     setBusy(true);
     setError(null);
     try {
@@ -79,7 +81,7 @@ export default function PublishDetailsScreen() {
         title: title.trim(),
         description: description.trim(),
         categoryId,
-        categoryName: cat?.name ?? "",
+        categoryName: categoryName(t, cat),
         type,
         durationDays,
         contentUri: NEEDS_IMAGE.includes(type) ? contentUri : undefined,
@@ -87,7 +89,7 @@ export default function PublishDetailsScreen() {
       setDraft(d);
       router.push("/publish/ar");
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -95,27 +97,27 @@ export default function PublishDetailsScreen() {
 
   return (
     <FormScreen>
-      <T v="caption">Шаг 1 из 2 · затем разместите объявление на стене через камеру</T>
-      <Field label="Название" value={title} onChangeText={setTitle} maxLength={120} placeholder="Например: Ремонт телефонов" />
-      <Field label="Описание (необязательно)" value={description} onChangeText={setDescription} maxLength={2000} multiline style={{ minHeight: 90, textAlignVertical: "top", paddingTop: 12 }} />
+      <T v="caption">{t("publish.step1of2")}</T>
+      <Field label={t("publish.name")} value={title} onChangeText={setTitle} maxLength={120} placeholder={t("publish.nameExample")} />
+      <Field label={t("publish.descriptionOptional")} value={description} onChangeText={setDescription} maxLength={2000} multiline style={{ minHeight: 90, textAlignVertical: "top", paddingTop: 12 }} />
 
-      <T v="label">Категория</T>
+      <T v="label">{t("category.one")}</T>
       <View style={styles.wrap}>
         {(categories.data ?? []).map((c) => (
           <Pressable key={c._id} onPress={() => setCategoryId(c._id)} style={[styles.chip, categoryId === c._id && styles.chipOn]}>
-            <T style={[styles.chipText, categoryId === c._id && { color: "#fff" }]}>{c.name}</T>
+            <T style={[styles.chipText, categoryId === c._id && { color: "#fff" }]}>{categoryName(t, c)}</T>
           </Pressable>
         ))}
       </View>
 
-      <T v="label">Формат</T>
+      <T v="label">{t("ad.format")}</T>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        {TYPES.map((t) => (
-          <Pressable key={t.type} onPress={() => setType(t.type)} style={[styles.type, type === t.type && styles.typeOn]}>
-            <Ionicons name={t.icon} size={22} color={type === t.type ? colors.brand600 : colors.ink500} />
-            <T style={styles.typeTitle}>{AD_TYPE_LABEL[t.type]}</T>
+        {TYPES.map((f) => (
+          <Pressable key={f.type} onPress={() => setType(f.type)} style={[styles.type, type === f.type && styles.typeOn]}>
+            <Ionicons name={f.icon} size={22} color={type === f.type ? colors.brandFg : colors.ink500} />
+            <T style={styles.typeTitle}>{t(`adType.${f.type}`)}</T>
             <T v="caption" style={{ fontSize: 11, textAlign: "center" }}>
-              {t.hint}
+              {t(f.hint)}
             </T>
           </Pressable>
         ))}
@@ -127,38 +129,40 @@ export default function PublishDetailsScreen() {
             <Image source={{ uri: image.uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
           ) : (
             <>
-              <Ionicons name="add-circle-outline" size={28} color={colors.brand600} />
-              <T v="label">Добавить изображение (до 5 МБ)</T>
+              <Ionicons name="add-circle-outline" size={28} color={colors.brandFg} />
+              <T v="label">{t("publish.addImage")}</T>
             </>
           )}
         </Pressable>
       )}
 
-      <T v="label">Срок размещения</T>
+      <T v="label">{t("publish.term")}</T>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {DURATIONS.map((d) => (
           <Pressable key={d} onPress={() => setDuration(d)} style={[styles.chip, { flex: 1, alignItems: "center" }, durationDays === d && styles.chipOn]}>
-            <T style={[styles.chipText, durationDays === d && { color: "#fff" }]}>{d} дней</T>
+            <T style={[styles.chipText, durationDays === d && { color: "#fff" }]}>{t("common.days", { n: d })}</T>
           </Pressable>
         ))}
       </View>
 
       <FormMessage text={error} />
-      <Button title="Далее: разместить на стене" icon="scan-outline" loading={busy} onPress={next} />
+      <Button title={t("publish.nextWall")} icon="scan-outline" loading={busy} onPress={next} />
       <T v="caption" style={{ textAlign: "center" }}>
-        Все объявления проходят ручную модерацию.
+        {t("publish.moderationNote")}
       </T>
     </FormScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { paddingHorizontal: 14, height: 38, borderRadius: radius.full, borderWidth: 1, borderColor: colors.ink100, backgroundColor: colors.surface, justifyContent: "center" },
-  chipOn: { backgroundColor: colors.brand600, borderColor: colors.brand600 },
-  chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink700 },
-  type: { flex: 1, alignItems: "center", gap: 4, padding: 12, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.ink100, backgroundColor: colors.surface },
-  typeOn: { borderColor: colors.brand600, backgroundColor: colors.brand50 },
-  typeTitle: { fontFamily: fonts.semibold, fontSize: 14 },
-  picker: { height: 180, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.brand100, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", gap: 6, overflow: "hidden" },
-});
+const useStyles = themed(({ colors }) =>
+  StyleSheet.create({
+    wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    chip: { paddingHorizontal: 14, height: 38, borderRadius: radius.full, borderWidth: 1, borderColor: colors.ink100, backgroundColor: colors.surface, justifyContent: "center" },
+    chipOn: { backgroundColor: colors.brand600, borderColor: colors.brand600 },
+    chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink700 },
+    type: { flex: 1, alignItems: "center", gap: 4, padding: 12, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.ink100, backgroundColor: colors.surface },
+    typeOn: { borderColor: colors.brand600, backgroundColor: colors.brand50 },
+    typeTitle: { fontFamily: fonts.semibold, fontSize: 14 },
+    picker: { height: 180, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.brand100, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", gap: 6, overflow: "hidden" },
+  }),
+);

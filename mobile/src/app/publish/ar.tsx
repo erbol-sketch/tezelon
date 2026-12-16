@@ -9,11 +9,11 @@ import { Button, EmptyState, T } from "@/components/ui";
 import { canCapture, initialPlacement, type PlacementState, placementHint } from "@/features/ar/placement";
 import { type TakeScreenshot, WallScene, type WallSceneBridge } from "@/features/ar/WallScene";
 import { usePublish } from "@/features/publish/PublishContext";
-import { GPS_MESSAGES, useGps } from "@/hooks/useGps";
-import { WEB_URL } from "@/lib/config";
-import { errorMessage } from "@/lib/errors";
+import { useGps } from "@/hooks/useGps";
+import { errorMessage, type MessageKey, useI18n } from "@/i18n";
+import { MAX_GPS_ACCURACY_METERS, WEB_URL } from "@/lib/config";
 import { toUploadJpeg } from "@/lib/image";
-import { colors, fonts, radius } from "@/theme";
+import { fonts, radius, useTheme } from "@/theme";
 
 type Support = "checking" | "supported" | "unsupported" | "needsArcore";
 type Camera = "checking" | "granted" | "denied";
@@ -48,6 +48,9 @@ async function checkArSupport(): Promise<Support> {
  * при уходе в фон или с экрана навигатор размонтируется и ресурсы ARKit/ARCore освобождаются.
  */
 export default function ArPlacementScreen() {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { session, draft, setCreated } = usePublish();
 
@@ -55,7 +58,7 @@ export default function ArPlacementScreen() {
   const [camera, setCamera] = useState<Camera>("checking");
   const [focused, setFocused] = useState(true);
   const [appActive, setAppActive] = useState(AppState.currentState === "active");
-  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<MessageKey | null>(null);
   const [arKey, setArKey] = useState(0);
 
   // Состояние размещения и снимок привязаны к конкретному запуску AR-сессии (bridge):
@@ -119,7 +122,7 @@ export default function ArPlacementScreen() {
     if (e.error === "CAMERA_PERMISSIONS_NOT_GRANTED") return setCamera("denied");
     if (e.error === "ARCORE_NOT_INSTALLED" || e.error === "ARCORE_NEEDS_UPDATE" || e.error === "ARCORE_USER_DECLINED_INSTALL") return setSupport("needsArcore");
     if (e.error === "AR_NOT_SUPPORTED" || e.error === "ARCORE_NOT_SUPPORTED") return setSupport("unsupported");
-    setSessionError("Не удалось запустить камеру AR. Попробуйте ещё раз.");
+    setSessionError("ar.cameraFailed");
   };
 
   const gpsFix = gps.currentFix();
@@ -130,7 +133,7 @@ export default function ArPlacementScreen() {
     // Повторная проверка в момент нажатия: только по свежему состоянию AR и GPS
     const fix = gps.currentFix();
     const shotFn = shot;
-    if (captureEnabled && !canCapture(placement, Date.now())) return setError("Наведите камеру на листок и попробуйте ещё раз.");
+    if (captureEnabled && !canCapture(placement, Date.now())) return setError(t("ar.aimFlyer"));
     if (!arRunning || tagged.bridge !== bridge || !canCapture(tagged.s, Date.now()) || !fix || fix.mocked || !shotFn || shotFn.bridge !== bridge || !session || !draft) return;
     setError(null);
     setBusy("capture");
@@ -155,7 +158,7 @@ export default function ArPlacementScreen() {
       setCreated(ad);
       router.replace("/publish/done");
     } catch (e) {
-      setError(e instanceof Error && e.message === "screenshot" ? "Не удалось сделать снимок. Попробуйте ещё раз." : errorMessage(e));
+      setError(e instanceof Error && e.message === "screenshot" ? t("ar.shotFailed") : errorMessage(e, t));
     } finally {
       setBusy(null);
     }
@@ -164,7 +167,7 @@ export default function ArPlacementScreen() {
   const close = () => router.back();
 
   if (!session || !draft) {
-    return <EmptyState icon="alert-circle-outline" title="Сначала заполните объявление" action={{ title: "Назад", onPress: close }} />;
+    return <EmptyState icon="alert-circle-outline" title={t("publish.fillFirst")} action={{ title: t("common.back"), onPress: close }} />;
   }
 
   // ───── Устройство без AR: не имитируем AR обычной камерой ─────
@@ -173,20 +176,20 @@ export default function ArPlacementScreen() {
       <View style={[styles.fill, { backgroundColor: colors.canvas, paddingTop: insets.top, paddingBottom: insets.bottom + 16, paddingHorizontal: 16 }]}>
         <EmptyState
           icon="phone-portrait-outline"
-          title={support === "needsArcore" ? "Нужны сервисы Google Play для AR" : "Устройство не поддерживает AR"}
+          title={support === "needsArcore" ? t("ar.needServices") : t("ar.unsupported")}
           text={
             support === "needsArcore"
-              ? "Установите или обновите «Сервисы Google Play для AR» и вернитесь в приложение."
-              : "Для размещения в приложении нужен телефон с ARCore (Android) или ARKit (iPhone). Разместить объявление можно на сайте TezElon — там снимок делается обычной камерой."
+              ? t("ar.needServicesText")
+              : t("ar.unsupportedText")
           }
         />
         <View style={{ gap: 10 }}>
           {support === "needsArcore" ? (
-            <Button title="Открыть Google Play" onPress={() => Linking.openURL("market://details?id=com.google.ar.core").catch(() => Linking.openURL("https://play.google.com/store/apps/details?id=com.google.ar.core"))} />
+            <Button title={t("ar.openPlay")} onPress={() => Linking.openURL("market://details?id=com.google.ar.core").catch(() => Linking.openURL("https://play.google.com/store/apps/details?id=com.google.ar.core"))} />
           ) : (
-            <Button title="Открыть сайт" icon="globe-outline" onPress={() => Linking.openURL(`${WEB_URL}/publish`)} />
+            <Button title={t("ar.openSite")} icon="globe-outline" onPress={() => Linking.openURL(`${WEB_URL}/publish`)} />
           )}
-          <Button title="Назад" variant="secondary" onPress={close} />
+          <Button title={t("common.back")} variant="secondary" onPress={close} />
         </View>
       </View>
     );
@@ -195,25 +198,23 @@ export default function ArPlacementScreen() {
   if (camera === "denied") {
     return (
       <View style={[styles.fill, { backgroundColor: colors.canvas, paddingTop: insets.top, paddingBottom: insets.bottom + 16, paddingHorizontal: 16 }]}>
-        <EmptyState icon="camera-outline" title="Нет доступа к камере" text="Камера нужна, чтобы найти стену и разместить на ней объявление." />
+        <EmptyState icon="camera-outline" title={t("ar.noCamera")} text={t("ar.noCameraText")} />
         <View style={{ gap: 10 }}>
-          <Button title="Открыть настройки" onPress={() => Linking.openSettings()} />
-          <Button title="Назад" variant="secondary" onPress={close} />
+          <Button title={t("ar.openSettings")} onPress={() => Linking.openSettings()} />
+          <Button title={t("common.back")} variant="secondary" onPress={close} />
         </View>
       </View>
     );
   }
 
   const ok = placement.status === "ready";
-  const hint = sessionError ?? placementHint(placement);
+  const hint = t(sessionError ?? placementHint(placement));
   const gpsText =
     gps.status === "ready" && gpsFix?.mocked
-      ? "Включено фиктивное местоположение. Отключите его, чтобы разместить объявление."
+      ? t("gps.mocked")
       : gps.status === "ready"
-        ? `GPS: точность ${Math.round(gps.fix?.accuracy ?? 0)} м`
-        : gps.status === "weak"
-          ? `${GPS_MESSAGES.weak} Сейчас: ${Math.round(gps.fix?.accuracy ?? 0)} м`
-          : GPS_MESSAGES[gps.status];
+        ? t("gps.ready", { n: Math.round(gps.fix?.accuracy ?? 0) })
+        : t(`gps.${gps.status}`, { max: MAX_GPS_ACCURACY_METERS, now: Math.round(gps.fix?.accuracy ?? 0) });
 
   return (
     <View style={[styles.fill, { backgroundColor: "#000" }]}>
@@ -234,7 +235,7 @@ export default function ArPlacementScreen() {
 
       {/* Верх: закрыть + подсказка */}
       <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
-        <Pressable accessibilityLabel="Назад" onPress={close} style={styles.round} hitSlop={8}>
+        <Pressable accessibilityLabel={t("common.back")} onPress={close} style={styles.round} hitSlop={8}>
           <Ionicons name="chevron-back" size={24} color="#fff" />
         </Pressable>
         <View style={[styles.hint, { borderColor: ok ? colors.arOk : colors.arBad }]}>
@@ -250,13 +251,15 @@ export default function ArPlacementScreen() {
           <T style={styles.gpsText}>{gpsText}</T>
           {(gps.status === "denied" || gps.status === "disabled") && (
             <Pressable onPress={() => (gps.status === "denied" && !gps.canAskAgain ? Linking.openSettings() : gps.retry())} hitSlop={8}>
-              <T style={[styles.gpsText, { color: "#86efac", fontFamily: fonts.bold }]}>{gps.status === "denied" && !gps.canAskAgain ? "Настройки" : "Повторить"}</T>
+              <T style={[styles.gpsText, { color: "#86efac", fontFamily: fonts.bold }]}>{gps.status === "denied" && !gps.canAskAgain ? t("settings.title") : t("common.retry")}</T>
             </Pressable>
           )}
         </View>
         {placement.distance !== null && (
           <T style={styles.gpsText}>
-            До стены: {placement.distance < 1 ? `${Math.round(placement.distance * 100)} см` : `${placement.distance.toFixed(1).replace(".", ",")} м`} · нужно не дальше 1 м
+            {t("ar.distance", {
+              distance: placement.distance < 1 ? t("unit.centimeters", { n: Math.round(placement.distance * 100) }) : t("unit.meters", { n: i18n.decimal(placement.distance) }),
+            })}
           </T>
         )}
         {error && (
@@ -266,7 +269,7 @@ export default function ArPlacementScreen() {
         )}
         {sessionError ? (
           <Button
-            title="Перезапустить камеру"
+            title={t("ar.restartCamera")}
             onPress={() => {
               setSessionError(null);
               setArKey((k) => k + 1);
@@ -275,7 +278,7 @@ export default function ArPlacementScreen() {
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Разместить объявление"
+            accessibilityLabel={t("common.postAd")}
             accessibilityState={{ disabled: !captureEnabled }}
             disabled={!captureEnabled}
             onPress={capture}
@@ -285,7 +288,7 @@ export default function ArPlacementScreen() {
           </Pressable>
         )}
         <T style={[styles.gpsText, { textAlign: "center" }]}>
-          {busy === "upload" ? "Проверяем местоположение и загружаем снимок…" : busy === "create" ? "Создаём объявление…" : busy === "capture" ? "Снимаем…" : "Снимок станет фото размещения для модерации"}
+          {busy === "upload" ? t("ar.uploading") : busy === "create" ? t("ar.creating") : busy === "capture" ? t("ar.shooting") : t("ar.shotNote")}
         </T>
       </View>
     </View>

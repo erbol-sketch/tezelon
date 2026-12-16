@@ -66,6 +66,7 @@
   --color-map-ring: #ffe9a8;
 
   /* подложки категорий (постер без изображения) и цвет иконки */
+  --color-tint-realty: #e8efe9;
   --color-tint-jobs: #e4f4ec;
   --color-tint-jobs-fg: #0b6b5c;
   --color-tint-sell: #fff4d1;
@@ -141,6 +142,7 @@
   --color-map-road-edge: #121815;
   --color-map-ring: #5f5222;
 
+  --color-tint-realty: #232d28;
   --color-tint-jobs: #11302a;
   --color-tint-jobs-fg: #5fd3bd;
   --color-tint-sell: #3a3012;
@@ -172,6 +174,11 @@
  */
 body {
   @apply bg-canvas font-medium text-ink-900 antialiased;
+}
+
+/* Сохранён не русский язык: страница скрыта до перевода, чтобы русский текст не мелькал (lib/lang.ts) */
+html[data-lang-pending] body {
+  visibility: hidden;
 }
 
 /* Логотип: словесный знак для светлой и тёмной темы */

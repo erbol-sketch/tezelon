@@ -16,6 +16,8 @@
  * а не GPS: GPS проверяет местоположение отдельно (backend).
  */
 
+import type { MessageKey } from "@/i18n/shared";
+
 export type Vec3 = [number, number, number];
 
 export interface HitResult {
@@ -207,27 +209,27 @@ export function nextPlacement(prev: PlacementState, f: FrameInput): PlacementSta
   return { ...seen, status: ready ? "ready" : "confirming", okSince, steadyAt, locked: locked || ready };
 }
 
-const ISSUE_HINT: Record<TrackingIssue, string> = {
-  motion: "Слишком быстрое движение — ведите телефон медленнее",
-  features: "Стена слишком однотонная — наведите камеру на участок с рисунком, углом или швом",
-  light: "Слишком темно — нужно больше света",
+const ISSUE_HINT: Record<TrackingIssue, MessageKey> = {
+  motion: "ar.fast",
+  features: "ar.plain",
+  light: "ar.dark",
 };
 
-/** Короткая подсказка пользователю. */
-export function placementHint(s: PlacementState): string {
+/** Короткая подсказка пользователю (ключ словаря). */
+export function placementHint(s: PlacementState): MessageKey {
   switch (s.status) {
     case "initializing":
-      return "Наведите камеру на стену";
+      return "ar.aim";
     case "lost":
-      return s.trackingIssue ? ISSUE_HINT[s.trackingIssue] : "Не удалось определить поверхность. Попробуйте немного изменить положение телефона";
+      return s.trackingIssue ? ISSUE_HINT[s.trackingIssue] : "ar.lost";
     case "searching":
-      return "Наведите камеру на стену";
+      return "ar.aim";
     case "tooFar":
-      return s.distance !== null && s.distance < PLACEMENT_RULES.minDistance ? "Слишком близко — отойдите чуть назад" : "Подойдите немного ближе";
+      return s.distance !== null && s.distance < PLACEMENT_RULES.minDistance ? "ar.tooClose" : "ar.tooFar";
     case "confirming":
-      return "Стена найдена — держите телефон ровно";
+      return "ar.hold";
     case "ready":
-      return "Стена найдена — можно разместить";
+      return "ar.ready";
   }
 }
 

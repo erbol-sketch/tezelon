@@ -3,9 +3,10 @@ import { useState } from "react";
 import { FormMessage, FormScreen } from "@/components/Form";
 import { Button, Field, T } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage, useI18n } from "@/i18n";
 
 export default function LoginScreen() {
+  const { t } = useI18n();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -13,14 +14,14 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
-    if (!email.trim() || !password) return setError("Введите email и пароль.");
+    if (!email.trim() || !password) return setError(t("auth.enterBoth"));
     setBusy(true);
     setError(null);
     try {
       await login(email, password);
       router.back();
     } catch (e) {
-      setError(errorMessage(e, "login"));
+      setError(errorMessage(e, t, "login"));
     } finally {
       setBusy(false);
     }
@@ -28,13 +29,13 @@ export default function LoginScreen() {
 
   return (
     <FormScreen>
-      <T v="h1">С возвращением</T>
-      <T v="caption">Войдите тем же аккаунтом, что и на сайте TezElon.</T>
+      <T v="h1">{t("auth.welcomeBack")}</T>
+      <T v="caption">{t("auth.sameAccount")}</T>
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="username" />
-      <Field label="Пароль" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" textContentType="password" onSubmitEditing={submit} />
+      <Field label={t("auth.password")} value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" textContentType="password" onSubmitEditing={submit} />
       <FormMessage text={error} />
-      <Button title="Войти" loading={busy} onPress={submit} />
-      <Button title="Нет аккаунта? Зарегистрироваться" variant="ghost" onPress={() => router.replace("/register")} />
+      <Button title={t("auth.signIn")} loading={busy} onPress={submit} />
+      <Button title={t("auth.noAccount")} variant="ghost" onPress={() => router.replace("/register")} />
     </FormScreen>
   );
 }

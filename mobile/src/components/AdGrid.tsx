@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { AdCard, type CardAd } from "@/components/AdCard";
-import { colors } from "@/theme";
+import { useTheme } from "@/theme";
 
 /** Сетка объявлений в две колонки (на планшетах — три). */
 export function AdGrid({
@@ -23,6 +23,7 @@ export function AdGrid({
   footer?: ReactElement | null;
   columns?: number;
 }) {
+  const { colors } = useTheme();
   return (
     <FlatList
       key={columns}
@@ -40,7 +41,7 @@ export function AdGrid({
       contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 24, flexGrow: 1 }}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.5}
-      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.brand600} colors={[colors.brand600]} /> : undefined}
+      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.brandFg} colors={[colors.brandFg]} progressBackgroundColor={colors.surface} /> : undefined}
     />
   );
 }

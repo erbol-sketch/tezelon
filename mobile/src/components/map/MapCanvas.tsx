@@ -2,7 +2,7 @@ import { type Ref, useImperativeHandle, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import MapView, { Marker, type Region } from "react-native-maps";
 import { T } from "@/components/ui";
-import { colors, fonts } from "@/theme";
+import { fonts, useTheme } from "@/theme";
 import type { MapLocation, MarkerColor } from "@/types/domain";
 
 /**
@@ -39,12 +39,14 @@ export interface MapCanvasProps {
   onPressEmpty(): void;
 }
 
-const MARKER: Record<MarkerColor, string> = { neutral: "#64748b", green: colors.brand600, orange: "#ea8a0c", red: colors.danger600 };
+/** Цвета загруженности одинаковы в обеих темах: число на маркере всегда белое. */
+const MARKER: Record<MarkerColor, string> = { neutral: "#64748b", green: "#0f7a42", orange: "#ea8a0c", red: "#dc3d43" };
 
 const toRegion = ({ latitude, longitude, delta }: MapTarget): Region => ({ latitude, longitude, latitudeDelta: delta, longitudeDelta: delta });
 
 export function MapCanvas({ ref, initial, items, showsUserLocation, onBoundsChange, onSelect, onPressEmpty }: MapCanvasProps) {
   const mapRef = useRef<MapView>(null);
+  const { scheme } = useTheme();
 
   useImperativeHandle(ref, () => ({ centerOn: (target) => mapRef.current?.animateToRegion(toRegion(target), 400) }), []);
 
@@ -56,6 +58,7 @@ export function MapCanvas({ ref, initial, items, showsUserLocation, onBoundsChan
       onRegionChangeComplete={(r) =>
         onBoundsChange([r.longitude - r.longitudeDelta / 2, r.latitude - r.latitudeDelta / 2, r.longitude + r.longitudeDelta / 2, r.latitude + r.latitudeDelta / 2])
       }
+      userInterfaceStyle={scheme}
       showsUserLocation={showsUserLocation}
       showsMyLocationButton={false}
       toolbarEnabled={false}

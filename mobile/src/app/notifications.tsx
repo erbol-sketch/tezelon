@@ -5,18 +5,21 @@ import { listNotifications, markAllNotificationsRead, markNotificationRead } fro
 import { Card, EmptyState, ErrorState, Loading, T } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@/hooks/useQuery";
-import { colors } from "@/theme";
+import { useI18n } from "@/i18n";
+import { themed, useTheme } from "@/theme";
 import type { AppNotification } from "@/types/domain";
 
-const when = (iso: string) => new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-
 export default function NotificationsScreen() {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { status } = useAuth();
   const q = useQuery(status === "authenticated" ? "notifications" : null, () => listNotifications(1, 50));
   // Локальные отметки «прочитано», чтобы не перезагружать весь список
   const [readIds, setReadIds] = useState<Set<string> | "all">(new Set());
 
-  if (status !== "authenticated") return <EmptyState icon="notifications-outline" title="Войдите в аккаунт" text="Уведомления доступны после входа." />;
+  if (status !== "authenticated") return <EmptyState icon="notifications-outline" title={t("auth.signInTitle")} text={t("notifications.signIn")} />;
   if (q.loading) return <Loading />;
   if (q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
 
@@ -37,8 +40,8 @@ export default function NotificationsScreen() {
           headerRight: hasUnread
             ? () => (
                 <Pressable hitSlop={8} onPress={() => markAllNotificationsRead().then(() => setReadIds("all")).catch(() => undefined)}>
-                  <T v="label" style={{ color: colors.brand600 }}>
-                    Прочитать все
+                  <T v="label" style={{ color: colors.brandFg }}>
+                    {t("notifications.readAll")}
                   </T>
                 </Pressable>
               )
@@ -49,8 +52,8 @@ export default function NotificationsScreen() {
         data={items}
         keyExtractor={(n) => n._id}
         contentContainerStyle={{ padding: 16, gap: 10, flexGrow: 1 }}
-        refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={q.refetch} tintColor={colors.brand600} colors={[colors.brand600]} />}
-        ListEmptyComponent={<EmptyState icon="notifications-off-outline" title="Уведомлений пока нет" text="Здесь появятся новости о модерации и сообщения TezElon." />}
+        refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={q.refetch} tintColor={colors.brandFg} colors={[colors.brandFg]} progressBackgroundColor={colors.surface} />}
+        ListEmptyComponent={<EmptyState icon="notifications-off-outline" title={t("notifications.empty")} text={t("notifications.emptyText")} />}
         renderItem={({ item }) => {
           const unread = !isRead(item);
           return (
@@ -60,7 +63,7 @@ export default function NotificationsScreen() {
                 <View style={{ flex: 1, gap: 4 }}>
                   <T v="title">{item.title}</T>
                   <T style={{ color: colors.ink700 }}>{item.message}</T>
-                  <T v="caption">{when(item.createdAt)}</T>
+                  <T v="caption">{i18n.dateTime(item.createdAt)}</T>
                 </View>
               </Card>
             </Pressable>
@@ -71,7 +74,9 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  item: { flexDirection: "row", gap: 10, borderWidth: 1, borderColor: "transparent" },
-  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.brand600, marginTop: 6 },
-});
+const useStyles = themed(({ colors }) =>
+  StyleSheet.create({
+    item: { flexDirection: "row", gap: 10, borderWidth: 1, borderColor: "transparent" },
+    dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.brand600, marginTop: 6 },
+  }),
+);

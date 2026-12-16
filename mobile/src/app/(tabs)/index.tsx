@@ -11,12 +11,16 @@ import { EmptyState, ErrorState, Loading, T } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@/hooks/useQuery";
 import { useUnreadCount } from "@/hooks/useUnreadCount";
-import { colors, fonts, radius, shadow } from "@/theme";
+import { useI18n } from "@/i18n";
+import { fonts, radius, shadow, themed, useTheme } from "@/theme";
 import type { Advertisement } from "@/types/domain";
 
 const PAGE_SIZE = 20;
 
 export default function HomeScreen() {
+  const { t } = useI18n();
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { user, status } = useAuth();
@@ -59,13 +63,13 @@ export default function HomeScreen() {
   const firstName = user?.name?.split(" ")[0];
 
   const header = (
-    <View style={{ paddingHorizontal: 6, paddingTop: insets.top + 8, gap: 14, paddingBottom: 8 }}>
+    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
       <View style={styles.topRow}>
         <Logo />
         {status === "authenticated" && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={unread ? `Уведомления, непрочитанных: ${unread}` : "Уведомления"}
+            accessibilityLabel={unread ? t("notifications.withUnread", { n: unread }) : t("notifications.title")}
             onPress={() => router.push("/notifications")}
             style={styles.bell}
           >
@@ -81,9 +85,9 @@ export default function HomeScreen() {
 
       <View>
         <T v="h1" numberOfLines={1}>
-          {status === "authenticated" && firstName ? `Привет, ${firstName}!` : "Добро пожаловать!"}
+          {status === "authenticated" && firstName ? t("home.helloName", { name: firstName }) : t("home.welcome")}
         </T>
-        <T v="caption">Объявления на стенах вашего города</T>
+        <T v="caption">{t("home.subtitle")}</T>
       </View>
 
       <View style={styles.search}>
@@ -91,7 +95,7 @@ export default function HomeScreen() {
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder={width < 400 ? "Поиск" : "Поиск объявлений"}
+          placeholder={width < 400 ? t("search.short") : t("search.ads")}
           placeholderTextColor={colors.ink500}
           returnKeyType="search"
           style={styles.searchInput}
@@ -102,50 +106,55 @@ export default function HomeScreen() {
     </View>
   );
 
+  // Шапка стоит над списком, а не внутри него: прокручиваются только объявления
   return (
     <View style={{ flex: 1 }}>
+      {header}
       <AdGrid
         items={items}
         columns={width >= 700 ? 3 : 2}
-        header={header}
         refreshing={first.refreshing}
         onRefresh={refresh}
         onEndReached={loadMore}
-        footer={loadingMore ? <ActivityIndicator style={{ margin: 16 }} color={colors.brand600} /> : null}
-        empty={first.error ? <ErrorState error={first.error} onRetry={refresh} /> : !page ? <Loading /> : <EmptyState icon="search" title="Ничего не найдено" text={query || categoryId ? "Попробуйте изменить запрос или категорию." : "Пока нет активных объявлений."} />}
+        footer={loadingMore ? <ActivityIndicator style={{ margin: 16 }} color={colors.brandFg} /> : null}
+        empty={first.error ? <ErrorState error={first.error} onRetry={refresh} /> : !page ? <Loading /> : <EmptyState icon="search" title={t("search.nothing")} text={query || categoryId ? t("search.changeQuery") : t("home.noActive")} />}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
-  bell: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", ...shadow.card },
-  badge: {
-    position: "absolute",
-    top: -3,
-    right: -3,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 5,
-    borderRadius: 10,
-    backgroundColor: colors.danger600,
-    borderWidth: 2,
-    borderColor: colors.canvas,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeText: { color: "#fff", fontFamily: fonts.bold, fontSize: 10, lineHeight: 12 },
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    height: 50,
-    ...shadow.card,
-  },
-  searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.ink900, height: "100%" },
-  category: { maxWidth: "50%", height: "100%", paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: colors.ink100 },
-});
+const useStyles = themed(({ colors }) =>
+  StyleSheet.create({
+    // zIndex: тень поля поиска ложится поверх списка, а карточки уходят под непрозрачный фон
+    header: { paddingHorizontal: 16, gap: 14, paddingBottom: 8, backgroundColor: colors.canvas, zIndex: 1 },
+    topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
+    bell: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", ...shadow.card },
+    badge: {
+      position: "absolute",
+      top: -3,
+      right: -3,
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: 5,
+      borderRadius: 10,
+      backgroundColor: colors.danger600,
+      borderWidth: 2,
+      borderColor: colors.canvas,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badgeText: { color: "#fff", fontFamily: fonts.bold, fontSize: 10, lineHeight: 12 },
+    search: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      height: 50,
+      ...shadow.card,
+    },
+    searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.ink900, height: "100%" },
+    category: { maxWidth: "50%", height: "100%", paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: colors.ink100 },
+  }),
+);

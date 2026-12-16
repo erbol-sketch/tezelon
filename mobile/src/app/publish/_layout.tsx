@@ -2,12 +2,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, Stack } from "expo-router";
 import { Pressable } from "react-native";
 import { PublishProvider } from "@/features/publish/PublishContext";
-import { colors, fonts } from "@/theme";
+import { useI18n } from "@/i18n";
+import { fonts, useTheme } from "@/theme";
 
 const close = () => (router.canDismiss() ? router.dismissAll() : router.replace("/"));
 
 /** Процесс публикации: объявление → AR-размещение → модерация. */
 export default function PublishLayout() {
+  const { t } = useI18n();
+  const { colors } = useTheme();
   return (
     <PublishProvider>
       <Stack
@@ -19,15 +22,15 @@ export default function PublishLayout() {
           headerBackButtonDisplayMode: "minimal",
           contentStyle: { backgroundColor: colors.canvas },
           headerRight: () => (
-            <Pressable accessibilityLabel="Закрыть" hitSlop={10} onPress={close}>
+            <Pressable accessibilityLabel={t("common.close")} hitSlop={10} onPress={close}>
               <Ionicons name="close" size={26} color={colors.ink900} />
             </Pressable>
           ),
         }}
       >
-        <Stack.Screen name="index" options={{ title: "Новое объявление" }} />
+        <Stack.Screen name="index" options={{ title: t("title.publish") }} />
         <Stack.Screen name="ar" options={{ headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="done" options={{ title: "Готово", headerBackVisible: false, gestureEnabled: false }} />
+        <Stack.Screen name="done" options={{ title: t("title.done"), headerBackVisible: false, gestureEnabled: false }} />
       </Stack>
     </PublishProvider>
   );

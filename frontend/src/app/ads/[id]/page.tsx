@@ -4,7 +4,9 @@ import { AdDetailView } from "@/components/ads/AdDetailView";
 import { BackButton } from "@/components/ui/BackButton";
 import { Container } from "@/components/ui/Container";
 import { ErrorState } from "@/components/ui/States";
+import { T } from "@/i18n";
 import { ApiError } from "@/lib/api/client";
+import { plainError } from "@/lib/api/errors";
 import { getAdvertisement } from "@/services/advertisements.service";
 import { OwnerAdFallback } from "./OwnerAdFallback";
 
@@ -19,7 +21,7 @@ async function AdDetail({ params }: { params: PageProps<"/ads/[id]">["params"] }
   if (result.ad) return <AdDetailView ad={result.ad} />;
   // 404 публично — возможно, это неопубликованное объявление текущего автора
   if (result.error instanceof ApiError && result.error.status === 404) return <OwnerAdFallback id={id} />;
-  return <ErrorState error={result.error} />;
+  return <ErrorState error={plainError(result.error)} />;
 }
 
 export default function AdPage({ params }: PageProps<"/ads/[id]">) {
@@ -29,7 +31,7 @@ export default function AdPage({ params }: PageProps<"/ads/[id]">) {
       <div data-app-bar className="sticky top-0 z-40 bg-canvas pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="relative flex h-14 items-center justify-center md:h-16">
           <BackButton className="absolute inset-y-0 left-0 px-3 sm:px-5" />
-          <span className="text-lg font-extrabold tracking-tight md:text-xl">Объявление</span>
+          <span className="text-lg font-extrabold tracking-tight md:text-xl"><T k="title.ad" /></span>
         </div>
       </div>
       <Container className="py-4 lg:py-6">

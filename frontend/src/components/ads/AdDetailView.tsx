@@ -1,11 +1,14 @@
+"use client";
+
 import Link from "next/link";
 import { CityMap } from "@/components/map/CityMap";
 import { Badge } from "@/components/ui/Badge";
 import { BackButton } from "@/components/ui/BackButton";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
-import { categoryLabel } from "@/lib/categoryStyle";
-import { AD_TYPE_LABEL, SURFACE_TYPE_LABEL, daysLeft, formatDate, pluralize } from "@/lib/format";
+import { useI18n } from "@/i18n";
+import { categoryName, placeName, rejectReason } from "@/i18n/shared";
+import { daysLeft } from "@/lib/format";
 import type { Advertisement } from "@/types/domain";
 import { AdPoster } from "./AdPoster";
 import { FavoriteButton } from "./FavoriteButton";
@@ -13,25 +16,27 @@ import { StatusBadge } from "./StatusBadge";
 
 /** Страница объявления (данные GET /advertisements/:id). Используется и сервером, и клиентом (владелец). */
 export function AdDetailView({ ad }: { ad: Advertisement }) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const author = typeof ad.user === "object" ? ad.user : undefined;
   const days = daysLeft(ad.expiresAt);
   const facts: Array<[string, string]> = [
-    ["Категория", categoryLabel(ad.category) || "—"],
-    ["Формат", AD_TYPE_LABEL[ad.type]],
-    ["Опубликовано", ad.activatedAt ? formatDate(ad.activatedAt) : "ещё не опубликовано"],
-    ["Действует ещё", days !== null ? pluralize(days, ["день", "дня", "дней"]) : "—"],
-    ["Автор", author ? author.name || author.username : "—"],
+    [t("category.one"), categoryName(t, ad.category) || "—"],
+    [t("ad.format"), t(`adType.${ad.type}`)],
+    [t("adStatus.active"), ad.activatedAt ? i18n.date(ad.activatedAt) : t("ad.notPublished")],
+    [t("ad.validFor"), days !== null ? t("common.days", { n: days }) : "—"],
+    [t("ad.author"), author ? author.name || author.username : "—"],
   ];
 
   return (
     <>
-      <nav aria-label="Навигация" className="mb-4 hidden flex-wrap items-center gap-1 text-sm text-ink-500 lg:flex">
+      <nav aria-label={t("nav.breadcrumbs")} className="mb-4 hidden flex-wrap items-center gap-1 text-sm text-ink-500 lg:flex">
         <BackButton className="mr-3" />
-        <Link href="/" className="hover:text-ink-900">Главная</Link>
+        <Link href="/" className="hover:text-ink-900">{t("nav.home")}</Link>
         <Icon name="chevronRight" size={14} />
         {ad.category && (
           <>
-            <Link href={`/map?category=${ad.category.slug}`} className="hover:text-ink-900">{categoryLabel(ad.category)}</Link>
+            <Link href={`/map?category=${ad.category.slug}`} className="hover:text-ink-900">{categoryName(t, ad.category)}</Link>
             <Icon name="chevronRight" size={14} />
           </>
         )}
@@ -46,14 +51,14 @@ export function AdDetailView({ ad }: { ad: Advertisement }) {
           <div className="p-5 sm:p-6">
             <div className="flex flex-wrap gap-2">
               {ad.status !== "active" && <StatusBadge status={ad.status} />}
-              {ad.category && <Badge tone="brand">{categoryLabel(ad.category)}</Badge>}
-              <Badge>{AD_TYPE_LABEL[ad.type]}</Badge>
+              {ad.category && <Badge tone="brand">{categoryName(t, ad.category)}</Badge>}
+              <Badge>{t(`adType.${ad.type}`)}</Badge>
               <Badge tone="success">
-                <Icon name="camera" size={14} /> Снято на месте
+                <Icon name="camera" size={14} /> {t("ad.shotOnSite")}
               </Badge>
             </div>
             {ad.status === "rejected" && ad.moderation?.reason && (
-              <p className="mt-3 rounded-control bg-ink-100 px-3 py-2 text-sm text-ink-700">Причина отклонения: {ad.moderation.reason}</p>
+              <p className="mt-3 rounded-control bg-ink-100 px-3 py-2 text-sm text-ink-700">{t("ad.rejectReason", { reason: rejectReason(t, ad.moderation.reason) })}</p>
             )}
             <h1 className="mt-3 break-words text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">{ad.title}</h1>
             {ad.description && <p className="mt-4 whitespace-pre-line break-words leading-relaxed text-ink-700">{ad.description}</p>}
@@ -78,11 +83,11 @@ export function AdDetailView({ ad }: { ad: Advertisement }) {
                 </span>
               </div>
               <div className="p-4">
-                <span className="text-xs font-bold uppercase tracking-wide text-brand-700">{SURFACE_TYPE_LABEL[ad.location.surfaceType]}</span>
-                <h2 className="mt-0.5 font-extrabold">{ad.location.name}</h2>
+                <span className="text-xs font-bold uppercase tracking-wide text-brand-700">{t(`surface.${ad.location.surfaceType}`)}</span>
+                <h2 className="mt-0.5 font-extrabold">{placeName(t, ad.location.name)}</h2>
                 {ad.location.address && <p className="mt-1 text-sm text-ink-500">{ad.location.address}</p>}
                 <ButtonLink href={`/map?surface=${ad.location._id}`} className="mt-4 w-full">
-                  <Icon name="map" size={18} /> Показать на карте
+                  <Icon name="map" size={18} /> {t("ad.showOnMap")}
                 </ButtonLink>
               </div>
             </div>
@@ -90,7 +95,7 @@ export function AdDetailView({ ad }: { ad: Advertisement }) {
           <div className="rounded-card border border-ink-200 bg-surface p-4 text-sm text-ink-500 shadow-card">
             <p className="flex gap-2">
               <Icon name="camera" size={18} className="shrink-0 text-ink-400" />
-              Снимок поверхности сделан камерой приложения. Координаты сообщает устройство автора; они сверяются с адресом поверхности.
+              {t("ad.trustNote")}
             </p>
           </div>
         </aside>

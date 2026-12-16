@@ -6,12 +6,15 @@ import { ConfirmSheet } from "@/components/admin/ConfirmSheet";
 import { AdminList, Badge, Info, parts } from "@/components/admin/parts";
 import { Button, Card, T } from "@/components/ui";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
-import { formatDate, SURFACE_TYPE_LABEL } from "@/lib/format";
-import { colors } from "@/theme";
+import { placeName, useI18n } from "@/i18n";
+import { useTheme } from "@/theme";
 
 type Decision = "approve" | "reject";
 
 function Locations() {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const { colors } = useTheme();
   const q = usePagedQuery("admin:locations", listPendingLocations);
   const [target, setTarget] = useState<{ location: PendingLocation; decision: Decision } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -26,7 +29,7 @@ function Locations() {
     const { location, decision } = target;
     await setLocationDecision(location._id, decision);
     setTarget(null);
-    setFlash(`Поверхность «${location.name}» ${decision === "approve" ? "подтверждена" : "отклонена"}.`);
+    setFlash(t(decision === "approve" ? "loc.approved" : "loc.rejected", { name: placeName(t, location.name) }));
     q.refetch();
   };
 
@@ -35,24 +38,24 @@ function Locations() {
     return (
       <Card style={{ gap: 12 }}>
         <View style={parts.row}>
-          <Badge tone="brand" text={SURFACE_TYPE_LABEL[l.surfaceType]} />
-          {l.kind === "group" && <Badge text="Группа" />}
-          <T v="caption">{formatDate(l.createdAt)}</T>
+          <Badge tone="brand" text={t(`surface.${l.surfaceType}`)} />
+          {l.kind === "group" && <Badge text={t("loc.group")} />}
+          <T v="caption">{i18n.date(l.createdAt)}</T>
         </View>
-        <T v="title">{l.name}</T>
+        <T v="title">{placeName(t, l.name)}</T>
         {l.description ? <T style={{ color: colors.ink700 }}>{l.description}</T> : null}
         <View style={{ gap: 6 }}>
-          {l.address ? <Info label="Адрес">{l.address}</Info> : null}
-          <Info label="Автор">{l.createdBy ? `${l.createdBy.name} @${l.createdBy.username}` : "—"}</Info>
-          <Info label="Вместимость">{`до ${l.maxAdvertisements} объявлений`}</Info>
-          <Info label="Координаты">{`${lat.toFixed(6)}, ${lng.toFixed(6)}`}</Info>
+          {l.address ? <Info label={t("loc.address")}>{l.address}</Info> : null}
+          <Info label={t("ad.author")}>{l.createdBy ? `${l.createdBy.name} @${l.createdBy.username}` : "—"}</Info>
+          <Info label={t("loc.capacity")}>{t("loc.upTo", { n: l.maxAdvertisements })}</Info>
+          <Info label={t("loc.coords")}>{`${lat.toFixed(6)}, ${lng.toFixed(6)}`}</Info>
         </View>
         <View style={parts.actions}>
-          <Button title="Подтвердить" style={parts.grow} onPress={() => open(l, "approve")} />
-          <Button title="Отклонить" variant="danger" style={parts.grow} onPress={() => open(l, "reject")} />
+          <Button title={t("admin.confirm")} style={parts.grow} onPress={() => open(l, "approve")} />
+          <Button title={t("admin.reject")} variant="danger" style={parts.grow} onPress={() => open(l, "reject")} />
         </View>
         <Button
-          title="Показать на карте"
+          title={t("ad.showOnMap")}
           icon="map-outline"
           variant="ghost"
           onPress={() => Linking.openURL(`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`).catch(() => undefined)}
@@ -64,12 +67,12 @@ function Locations() {
   const rejecting = target?.decision === "reject";
   return (
     <>
-      <AdminList query={q} renderItem={card} flash={flash} empty={{ icon: "location-outline", title: "Очередь пуста", text: "Новых поверхностей на подтверждении нет." }} />
+      <AdminList query={q} renderItem={card} flash={flash} empty={{ icon: "location-outline", title: t("admin.queueEmpty"), text: t("loc.empty") }} />
       {target && (
         <ConfirmSheet
-          title={rejecting ? "Отклонить поверхность?" : "Подтвердить поверхность?"}
-          text={rejecting ? `Размещать объявления на «${target.location.name}» будет нельзя.` : `На «${target.location.name}» можно будет размещать объявления.`}
-          confirmTitle={rejecting ? "Отклонить" : "Подтвердить"}
+          title={rejecting ? t("loc.rejectTitle") : t("loc.approveTitle")}
+          text={rejecting ? t("loc.rejectText", { name: placeName(t, target.location.name) }) : t("loc.approveText", { name: placeName(t, target.location.name) })}
+          confirmTitle={rejecting ? t("admin.reject") : t("admin.confirm")}
           danger={rejecting}
           onConfirm={confirm}
           onError={q.refetch}

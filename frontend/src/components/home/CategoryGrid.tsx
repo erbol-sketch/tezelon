@@ -1,11 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/cn";
 import { tintFor } from "@/lib/categoryStyle";
-import { pluralize } from "@/lib/format";
+import { categoryName } from "@/i18n/shared";
 import { advertisements, categories } from "@/mocks/data";
 
 export function CategoryGrid() {
+  const { t } = useI18n();
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
       {categories.map((c) => {
@@ -21,8 +25,8 @@ export function CategoryGrid() {
                 <Icon name={c.icon} size={22} />
               </span>
               <span>
-                <span className="block text-sm font-bold text-ink-900">{c.name}</span>
-                <span className="text-xs text-ink-500">{pluralize(count, ["объявление", "объявления", "объявлений"])}</span>
+                <span className="block text-sm font-bold text-ink-900">{categoryName(t, c)}</span>
+                <span className="text-xs text-ink-500">{t("common.ads", { n: count })}</span>
               </span>
             </Link>
           </li>

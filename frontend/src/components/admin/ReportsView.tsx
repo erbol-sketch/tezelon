@@ -8,37 +8,28 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Alert, EmptyState, ErrorState } from "@/components/ui/States";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { errorMessage } from "@/lib/api/errors";
+import { useI18n } from "@/i18n";
+import { errorMessage, type Message, type MessageKey } from "@/i18n/shared";
 import { cn } from "@/lib/cn";
-import { formatDate } from "@/lib/format";
-import { listReports, reviewReport, type Report, type ReportReason, type ReportStatus, type ReviewReportInput } from "@/services/admin.service";
+import { listReports, reviewReport, type Report, type ReportStatus, type ReviewReportInput } from "@/services/admin.service";
 
 const PAGE_SIZE = 20;
 const NOTE_MAX = 500;
 
-const STATUS_LABEL: Record<ReportStatus, string> = { pending: "Новые", reviewed: "Рассмотрены", resolved: "Решены", rejected: "Отклонены" };
 const STATUS_TONE: Record<ReportStatus, "signal" | "neutral" | "success"> = { pending: "signal", reviewed: "neutral", resolved: "success", rejected: "neutral" };
-const REASON_LABEL: Record<ReportReason, string> = {
-  spam: "Спам",
-  fraud: "Мошенничество",
-  offensive: "Оскорбительное содержание",
-  illegal: "Незаконное содержание",
-  misleading: "Вводит в заблуждение",
-  wrong_location: "Неверное место",
-  other: "Другое",
-};
-const DECISIONS: Array<{ value: ReviewReportInput["status"]; label: string }> = [
-  { value: "resolved", label: "Решена" },
-  { value: "reviewed", label: "Рассмотрена" },
-  { value: "rejected", label: "Отклонена (жалоба необоснованна)" },
+const DECISIONS: Array<{ value: ReviewReportInput["status"]; label: MessageKey }> = [
+  { value: "resolved", label: "report.resolved" },
+  { value: "reviewed", label: "report.reviewed" },
+  { value: "rejected", label: "report.unfounded" },
 ];
 const FILTERS: Array<ReportStatus | ""> = ["pending", "reviewed", "resolved", "rejected", ""];
 
 /** Жалобы: GET /admin/reports (фильтр по статусу) и рассмотрение PATCH /admin/reports/:id. */
 export function ReportsView() {
+  const { t } = useI18n();
   const [status, setStatus] = useState<ReportStatus | "">("pending");
   const [page, setPage] = useState(1);
-  const [flash, setFlash] = useState<string | null>(null);
+  const [flash, setFlash] = useState<Message | null>(null);
   const q = useApiQuery(`admin:reports:${status}:${page}`, () => listReports({ status: status || undefined, page, limit: PAGE_SIZE }));
 
   const [shown, setShown] = useState<{ source?: typeof q.data; data?: typeof q.data; key?: string }>({});
@@ -58,14 +49,14 @@ export function ReportsView() {
     <section aria-labelledby="reports-title">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="reports-title" className="text-lg font-extrabold">
-          Жалобы{data ? ` · ${data.meta?.total ?? data.items.length}` : ""}
+          {t("admin.reports")}{data ? ` · ${data.meta?.total ?? data.items.length}` : ""}
         </h2>
         <Button variant="outline" size="sm" onClick={q.reload} disabled={q.loading}>
-          {q.loading ? "Обновляем…" : "Обновить"}
+          {q.loading ? t("common.refreshing") : t("common.refresh")}
         </Button>
       </div>
 
-      <div className="mb-4 flex gap-1 overflow-x-auto rounded-control bg-ink-100 p-1 [scrollbar-width:none]" role="group" aria-label="Статус жалоб">
+      <div className="mb-4 flex gap-1 overflow-x-auto rounded-control bg-ink-100 p-1 [scrollbar-width:none]" role="group" aria-label={t("report.statusLabel")}>
         {FILTERS.map((s) => (
           <button
             key={s || "all"}
@@ -74,20 +65,20 @@ export function ReportsView() {
             onClick={() => pickStatus(s)}
             className={cn("h-8 shrink-0 rounded-md px-3 text-xs font-bold transition-colors", status === s ? "bg-surface text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900")}
           >
-            {s ? STATUS_LABEL[s] : "Все"}
+            {t(s ? `report.many.${s}` : "common.all")}
           </button>
         ))}
       </div>
 
       {flash && (
         <div className="mb-3">
-          <Alert tone="success">{flash}</Alert>
+          <Alert tone="success">{t(flash.key, flash.params)}</Alert>
         </div>
       )}
       {!data && q.loading && <div className="h-48 animate-pulse rounded-card bg-ink-100" aria-busy="true" />}
       {q.error != null && <ErrorState error={q.error} onRetry={q.reload} className="mb-3" />}
       {data && data.items.length === 0 && page === 1 && (
-        <EmptyState icon="flag" title="Жалоб нет" text={status ? `В разделе «${STATUS_LABEL[status]}» пусто.` : "Пользователи пока не отправляли жалоб."} />
+        <EmptyState icon="flag" title={t("report.none")} text={status ? t("report.noneIn", { name: t(`report.many.${status}`) }) : t("report.noneAll")} />
       )}
       {data && data.items.length > 0 && (
         <ul className="space-y-3" aria-busy={q.loading}>
@@ -108,13 +99,13 @@ export function ReportsView() {
       {totalPages > 1 && (
         <div className="mt-4 flex items-center justify-center gap-3 text-sm font-semibold">
           <Button variant="outline" size="sm" disabled={page <= 1 || q.loading} onClick={() => setPage(page - 1)}>
-            ← Назад
+            ← {t("common.back")}
           </Button>
           <span className="text-ink-500">
-            {page} из {totalPages}
+            {t("common.pageOf", { page, total: totalPages })}
           </span>
           <Button variant="outline" size="sm" disabled={page >= totalPages || q.loading} onClick={() => setPage(page + 1)}>
-            Вперёд →
+            {t("common.next")} →
           </Button>
         </div>
       )}
@@ -122,7 +113,9 @@ export function ReportsView() {
   );
 }
 
-function ReportCard({ report: r, onDone }: { report: Report; onDone: (message: string) => void }) {
+function ReportCard({ report: r, onDone }: { report: Report; onDone: (message: Message) => void }) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const [open, setOpen] = useState(false);
   const [decision, setDecision] = useState<ReviewReportInput["status"]>("resolved");
   const [note, setNote] = useState("");
@@ -137,7 +130,7 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: (message: s
     setError(null);
     try {
       const res = await reviewReport(r._id, { status: decision, resolutionNote: note.trim() || undefined, removeAdvertisement: canRemove && remove ? true : undefined });
-      onDone(res.advertisement ? "Жалоба обработана, объявление отклонено." : "Жалоба обработана.");
+      onDone({ key: res.advertisement ? "report.doneRemoved" : "report.done" });
     } catch (e) {
       setError(e);
       setBusy(false);
@@ -147,10 +140,10 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: (message: s
   return (
     <article className="rounded-card border border-ink-200 bg-surface p-4 shadow-card sm:p-5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
-        <Badge tone="brand">{REASON_LABEL[r.reason] ?? r.reason}</Badge>
+        <Badge tone={STATUS_TONE[r.status]}>{t(`report.${r.status}`)}</Badge>
+        <Badge tone="brand">{t(`report.reason.${r.reason}`)}</Badge>
         <span className="text-ink-500">
-          {formatDate(r.createdAt)} · от {r.reportedBy ? `@${r.reportedBy.username}` : "—"}
+          {t("report.dateFrom", { date: i18n.date(r.createdAt), user: r.reportedBy ? `@${r.reportedBy.username}` : "—" })}
         </span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -160,23 +153,23 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: (message: s
               {ad.title}
             </Link>
             <StatusBadge status={ad.status} />
-            {!!ad.reportsCount && <span className="text-xs text-ink-500">жалоб на объявление: {ad.reportsCount}</span>}
+            {!!ad.reportsCount && <span className="text-xs text-ink-500">{t("report.adReports", { n: ad.reportsCount })}</span>}
           </>
         ) : (
-          <span className="text-sm text-ink-500">Объявление удалено</span>
+          <span className="text-sm text-ink-500">{t("ad.deleted")}</span>
         )}
       </div>
       {r.description && <p className="mt-2 whitespace-pre-line break-words text-sm text-ink-700">{r.description}</p>}
       {r.status !== "pending" && (r.resolutionNote || r.reviewedAt) && (
         <p className="mt-2 text-xs text-ink-500">
-          Решение{r.reviewedAt ? ` от ${formatDate(r.reviewedAt)}` : ""}
+          {r.reviewedAt ? t("report.decisionOn", { date: i18n.date(r.reviewedAt) }) : t("report.decision")}
           {r.resolutionNote ? `: ${r.resolutionNote}` : ""}
         </p>
       )}
 
       {!open ? (
         <Button variant={r.status === "pending" ? "primary" : "outline"} size="sm" className="mt-3" onClick={() => setOpen(true)}>
-          {r.status === "pending" ? "Рассмотреть" : "Изменить решение"}
+          {r.status === "pending" ? t("report.review") : t("report.change")}
         </Button>
       ) : (
         <form
@@ -187,19 +180,19 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: (message: s
           }}
         >
           <fieldset>
-            <legend className="text-sm font-bold">Решение</legend>
+            <legend className="text-sm font-bold">{t("report.decision")}</legend>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
               {DECISIONS.map((d) => (
                 <label key={d.value} className="inline-flex items-center gap-2 text-sm">
                   <input type="radio" name={`decision-${r._id}`} value={d.value} checked={decision === d.value} onChange={() => setDecision(d.value)} className="accent-brand-600" />
-                  {d.label}
+                  {t(d.label)}
                 </label>
               ))}
             </div>
           </fieldset>
           <div>
             <label htmlFor={`note-${r._id}`} className="text-sm font-bold">
-              Комментарий <span className="font-medium text-ink-500">(необязательно, до {NOTE_MAX} символов)</span>
+              {t("report.note", { now: note.length, max: NOTE_MAX })}
             </label>
             <textarea
               id={`note-${r._id}`}
@@ -214,17 +207,17 @@ function ReportCard({ report: r, onDone }: { report: Report; onDone: (message: s
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} className="mt-0.5 accent-brand-600" />
               <span>
-                <b>Отклонить объявление</b> — снять его с публикации. Причиной станет комментарий (или причина жалобы).
+                <b>{t("report.remove")}</b> <span className="block text-ink-500">{t("report.removeNote")}</span>
               </span>
             </label>
           )}
-          {error != null && <Alert>{errorMessage(error)}</Alert>}
+          {error != null && <Alert>{errorMessage(error, t, "admin")}</Alert>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" variant={remove && canRemove ? "danger" : "primary"} disabled={busy}>
-              <Icon name="check" size={16} /> {busy ? "Сохраняем…" : remove && canRemove ? "Сохранить и отклонить объявление" : "Сохранить решение"}
+              <Icon name="check" size={16} /> {busy ? t("common.saving") : remove && canRemove ? t("report.saveRemove") : t("report.save")}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={busy}>
-              Отмена
+              {t("common.cancel")}
             </Button>
           </div>
         </form>

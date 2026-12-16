@@ -4,7 +4,7 @@ import { BackButton } from "@/components/ui/BackButton";
 import { Container } from "@/components/ui/Container";
 
 /** Раздел профиля: на телефоне и планшете — заголовок с «Назад», на десктопе — «Назад» и заголовок над содержимым. */
-export function ProfileSubpage({ title, children }: { title: string; children: ReactNode }) {
+export function ProfileSubpage({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <>
       <PageTitleBar title={title} backHref="/profile" />

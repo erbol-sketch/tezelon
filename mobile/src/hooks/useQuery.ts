@@ -33,7 +33,7 @@ export function useQuery<T>(key: string | null, fetcher: (signal: AbortSignal) =
       })
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
-        setError(e instanceof ApiError ? e : new ApiError(0, "Не удалось загрузить данные"));
+        setError(e instanceof ApiError ? e : new ApiError(0, "Unexpected error", "UNKNOWN"));
       })
       .finally(() => {
         if (controller.signal.aborted) return;

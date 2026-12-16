@@ -7,16 +7,18 @@ import { AdminList, Badge, Chips, Info, parts, Toggle } from "@/components/admin
 import { Button, Card, Field, T } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
-import { formatDate } from "@/lib/format";
+import { type MessageKey, useI18n } from "@/i18n";
 
 type Filter = "" | "active" | "blocked";
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: "", label: "Все" },
-  { value: "active", label: "Активные" },
-  { value: "blocked", label: "Заблокированные" },
+const FILTERS: { value: Filter; label: MessageKey }[] = [
+  { value: "", label: "common.all" },
+  { value: "active", label: "users.activeMany" },
+  { value: "blocked", label: "users.blockedMany" },
 ];
 
 function Users() {
+  const i18n = useI18n();
+  const { t } = i18n;
   const { user: me } = useAuth();
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
@@ -49,8 +51,8 @@ function Users() {
     setTarget(null);
     setFlash(
       blocking
-        ? `Аккаунт @${target.username} заблокирован.${r.rejectedAdvertisements ? ` Снято объявлений: ${r.rejectedAdvertisements}.` : ""}`
-        : `Аккаунт @${target.username} разблокирован.`,
+        ? t(r.rejectedAdvertisements ? "users.blockedDoneAds" : "users.blockedDone", { user: `@${target.username}`, n: r.rejectedAdvertisements })
+        : t("users.unblockedDone", { user: `@${target.username}` }),
     );
     q.refetch();
   };
@@ -64,18 +66,18 @@ function Users() {
         <T v="title">{u.name || u.username}</T>
         <View style={parts.row}>
           <T v="caption">@{u.username}</T>
-          {u.role === "admin" && <Badge text="Администратор" tone="brand" />}
-          {u.isBlocked && <Badge text="Заблокирован" tone="danger" />}
-          {isMe && <Badge text="Это вы" />}
+          {u.role === "admin" && <Badge text={t("profile.roleAdmin")} tone="brand" />}
+          {u.isBlocked && <Badge text={t("users.blocked")} tone="danger" />}
+          {isMe && <Badge text={t("users.you")} />}
         </View>
         <View style={{ gap: 6 }}>
           <Info label="Email">{u.email}</Info>
-          {u.phone ? <Info label="Телефон">{u.phone}</Info> : null}
-          <Info label="Репутация">{u.reputationScore}</Info>
-          <Info label="Регистрация">{formatDate(u.createdAt)}</Info>
-          {u.isBlocked && u.blockedReason ? <Info label="Причина">{u.blockedReason}</Info> : null}
+          {u.phone ? <Info label={t("common.phone")}>{u.phone}</Info> : null}
+          <Info label={t("admin.reputation")}>{u.reputationScore}</Info>
+          <Info label={t("users.registered")}>{i18n.date(u.createdAt)}</Info>
+          {u.isBlocked && u.blockedReason ? <Info label={t("admin.reason")}>{u.blockedReason}</Info> : null}
         </View>
-        {canToggle && <Button title={u.isBlocked ? "Разблокировать" : "Заблокировать"} variant={u.isBlocked ? "secondary" : "danger"} onPress={() => open(u)} />}
+        {canToggle && <Button title={u.isBlocked ? t("users.unblock") : t("users.block")} variant={u.isBlocked ? "secondary" : "danger"} onPress={() => open(u)} />}
       </Card>
     );
   };
@@ -88,17 +90,17 @@ function Users() {
         flash={flash}
         header={
           <View style={{ gap: 12 }}>
-            <Field label="Поиск" value={text} onChangeText={setText} maxLength={100} placeholder="Email, логин или имя" autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
-            <Chips value={filter} options={FILTERS} onChange={setFilter} />
+            <Field label={t("search.short")} value={text} onChangeText={setText} maxLength={100} placeholder={t("users.placeholder")} autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
+            <Chips value={filter} options={FILTERS.map((f) => ({ ...f, label: t(f.label) }))} onChange={setFilter} />
           </View>
         }
-        empty={{ icon: "people-outline", title: "Никого не нашли", text: "Измените запрос или фильтр." }}
+        empty={{ icon: "people-outline", title: t("users.nobody"), text: t("users.nobodyText") }}
       />
       {target && (
         <ConfirmSheet
-          title={blocking ? `Заблокировать @${target.username}?` : `Разблокировать @${target.username}?`}
-          text={blocking ? "Вход и публикация станут недоступны, все сеансы этого аккаунта завершатся." : "Вход и публикация снова станут доступны."}
-          confirmTitle={blocking ? (removeAds ? "Заблокировать и снять объявления" : "Заблокировать") : "Разблокировать"}
+          title={blocking ? t("users.blockTitle", { user: `@${target.username}` }) : t("users.unblockTitle", { user: `@${target.username}` })}
+          text={blocking ? t("users.blockText") : t("users.unblockText")}
+          confirmTitle={blocking ? (removeAds ? t("users.blockRemove") : t("users.block")) : t("users.unblock")}
           danger={blocking}
           onConfirm={confirm}
           onError={q.refetch}
@@ -106,9 +108,9 @@ function Users() {
         >
           {blocking && (
             <>
-              <Field label="Причина (необязательно)" value={reason} onChangeText={setReason} maxLength={500} multiline style={parts.area} />
-              <Toggle title="Также снять все активные и ожидающие объявления" value={removeAds} onChange={setRemoveAds} />
-              {removeAds && <T v="caption">Разблокировка не вернёт снятые объявления.</T>}
+              <Field label={t("users.reasonOptional")} value={reason} onChangeText={setReason} maxLength={500} multiline style={parts.area} />
+              <Toggle title={t("users.removeAds")} value={removeAds} onChange={setRemoveAds} />
+              {removeAds && <T v="caption">{t("users.removeNote")}</T>}
             </>
           )}
         </ConfirmSheet>

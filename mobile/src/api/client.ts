@@ -85,8 +85,8 @@ export async function apiFetch<T>(path: string, { method = "GET", query, body, a
       ? await sendForm(url, method, headers, body, controller.signal)
       : await fetch(url, { method, signal: controller.signal, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    if (signal?.aborted) throw new ApiError(0, "Запрос отменён", "ABORTED");
-    throw new ApiError(0, "Сервер недоступен. Проверьте интернет и попробуйте ещё раз.", "NETWORK");
+    if (signal?.aborted) throw new ApiError(0, "Request aborted", "ABORTED");
+    throw new ApiError(0, "Network request failed", "NETWORK");
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
@@ -102,7 +102,7 @@ export async function apiFetch<T>(path: string, { method = "GET", query, body, a
   if (!res.ok || !parsed || parsed.success !== true) {
     if (res.status === 401 && token) await tokenStore.clear();
     const failure = parsed && parsed.success === false ? parsed : null;
-    throw new ApiError(res.status, failure?.message ?? `Ошибка запроса (${res.status})`, failure?.code, failure?.errors);
+    throw new ApiError(res.status, failure?.message ?? `Request failed (${res.status})`, failure?.code, failure?.errors);
   }
   return parsed;
 }

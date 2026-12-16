@@ -4,18 +4,19 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/hooks/useAuth";
 import { useUnreadNotifications } from "@/hooks/useUnreadNotifications";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/cn";
-import { pluralize } from "@/lib/format";
 
 /** Колокольчик в шапке (только для вошедших): число непрочитанных и переход к уведомлениям. */
 export function NotificationBell() {
+  const { t } = useI18n();
   const { status } = useAuth();
   const count = useUnreadNotifications();
   if (status !== "authenticated") return null;
   return (
     <Link
       href="/notifications"
-      aria-label={count ? `Уведомления: ${pluralize(count, ["непрочитанное", "непрочитанных", "непрочитанных"])}` : "Уведомления"}
+      aria-label={count ? t("notifications.withUnread", { n: count }) : t("notifications.title")}
       className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface text-ink-900 shadow-card transition-colors hover:bg-ink-50"
     >
       <Icon name="bell" size={24} />

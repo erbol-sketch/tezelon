@@ -1,15 +1,12 @@
+"use client";
+
 import { Badge } from "@/components/ui/Badge";
+import { useI18n } from "@/i18n";
 import type { Advertisement } from "@/types/domain";
 
-const LABELS: Record<Advertisement["status"], { text: string; tone: "neutral" | "brand" | "success" | "signal" }> = {
-  pending: { text: "На модерации", tone: "signal" },
-  active: { text: "Опубликовано", tone: "success" },
-  rejected: { text: "Отклонено", tone: "neutral" },
-  expired: { text: "Срок истёк", tone: "neutral" },
-  deleted: { text: "Удалено", tone: "neutral" },
-};
+const TONE = { pending: "signal", active: "success", rejected: "neutral", expired: "neutral", deleted: "neutral" } as const;
 
 export function StatusBadge({ status }: { status: Advertisement["status"] }) {
-  const s = LABELS[status];
-  return <Badge tone={s.tone}>{s.text}</Badge>;
+  const { t } = useI18n();
+  return <Badge tone={TONE[status]}>{t(`adStatus.${status}`)}</Badge>;
 }

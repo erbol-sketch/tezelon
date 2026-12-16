@@ -4,6 +4,7 @@ import { getMe } from "@/api/services";
 import { EmptyState, ErrorState, Loading } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@/hooks/useQuery";
+import { useI18n } from "@/i18n";
 
 /**
  * Доступ к экрану администратора. Им обёрнут каждый экран app/admin/*, включая открытые по прямой ссылке.
@@ -11,6 +12,7 @@ import { useQuery } from "@/hooks/useQuery";
  * не монтируется и запросы к /admin не отправляются. Каждый запрос к /admin backend проверяет сам.
  */
 export function AdminGuard({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const { status, user, updateUser } = useAuth();
   const denied = !!user && user.role !== "admin";
   const me = useQuery(status === "authenticated" && !denied ? "admin:me" : null, async () => {
@@ -21,20 +23,20 @@ export function AdminGuard({ children }: { children: ReactNode }) {
 
   if (status === "loading") return <Loading />;
   if (status === "guest") {
-    return <EmptyState icon="lock-closed-outline" title="Войдите в аккаунт" action={{ title: "Войти", onPress: () => router.push("/login") }} />;
+    return <EmptyState icon="lock-closed-outline" title={t("auth.signInTitle")} action={{ title: t("auth.signIn"), onPress: () => router.push("/login") }} />;
   }
   if (denied) {
     return (
       <EmptyState
         icon="shield-outline"
-        title="Нет доступа"
-        text="Этот раздел доступен только администраторам TezElon."
-        action={{ title: "На главную", onPress: () => router.replace("/(tabs)") }}
+        title={t("admin.noAccess")}
+        text={t("admin.noAccessText")}
+        action={{ title: t("common.toHome"), onPress: () => router.replace("/(tabs)") }}
       />
     );
   }
   if (me.error && !me.data) return <ErrorState error={me.error} onRetry={me.refetch} />;
   // me.data мог остаться от прошлого входа — сверяем с текущим пользователем
-  if (!user || me.data?._id !== user._id) return <Loading label="Проверяем доступ…" />;
+  if (!user || me.data?._id !== user._id) return <Loading label={t("admin.checking")} />;
   return <>{children}</>;
 }

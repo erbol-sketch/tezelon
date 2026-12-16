@@ -3,6 +3,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
+import { T } from "@/i18n";
 import { DesktopNav } from "./DesktopNav";
 import { HeaderAuth } from "./HeaderAuth";
 import { NotificationBell } from "./NotificationBell";
@@ -31,7 +32,7 @@ export function Header() {
             <NotificationBell />
             <HeaderAuth />
             <ButtonLink href="/publish" className="max-lg:hidden">
-              <Icon name="plus" size={18} /> Разместить
+              <Icon name="plus" size={18} /> <T k="nav.create" />
             </ButtonLink>
           </div>
         </Container>

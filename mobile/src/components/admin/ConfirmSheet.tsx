@@ -3,8 +3,8 @@ import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FormMessage } from "@/components/Form";
 import { Button, T } from "@/components/ui";
-import { errorMessage } from "@/lib/errors";
-import { colors, radius } from "@/theme";
+import { errorMessage, useI18n } from "@/i18n";
+import { radius, themed, useTheme } from "@/theme";
 
 interface Props {
   title: string;
@@ -24,6 +24,9 @@ interface Props {
  * при ошибке оно остаётся открытым с её текстом.
  */
 export function ConfirmSheet({ title, text, confirmTitle, danger, disabled, onConfirm, onError, onClose, children }: Props) {
+  const { t } = useI18n();
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -37,7 +40,7 @@ export function ConfirmSheet({ title, text, confirmTitle, danger, disabled, onCo
     try {
       await onConfirm();
     } catch (e) {
-      setError(errorMessage(e, "admin"));
+      setError(errorMessage(e, t, "admin"));
       onError?.();
     }
     running.current = false;
@@ -50,7 +53,7 @@ export function ConfirmSheet({ title, text, confirmTitle, danger, disabled, onCo
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
-        <Pressable accessibilityLabel="Закрыть" onPress={close} style={StyleSheet.absoluteFill} />
+        <Pressable accessibilityLabel={t("common.close")} onPress={close} style={StyleSheet.absoluteFill} />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
             <T v="h2">{title}</T>
@@ -60,7 +63,7 @@ export function ConfirmSheet({ title, text, confirmTitle, danger, disabled, onCo
           </ScrollView>
           <View style={{ gap: 8 }}>
             <Button title={confirmTitle} variant={danger ? "danger" : "primary"} loading={busy} disabled={disabled} onPress={confirm} />
-            <Button title="Отмена" variant="ghost" disabled={busy} onPress={close} />
+            <Button title={t("common.cancel")} variant="ghost" disabled={busy} onPress={close} />
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -68,7 +71,9 @@ export function ConfirmSheet({ title, text, confirmTitle, danger, disabled, onCo
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.overlay },
-  sheet: { maxHeight: "88%", gap: 14, backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 20, paddingHorizontal: 16 },
-});
+const useStyles = themed(({ colors }) =>
+  StyleSheet.create({
+    backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.overlay },
+    sheet: { maxHeight: "88%", gap: 14, backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 20, paddingHorizontal: 16 },
+  }),
+);

@@ -9,7 +9,9 @@ import { Icon } from "@/components/ui/Icon";
 import { ErrorState } from "@/components/ui/States";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { cn } from "@/lib/cn";
-import { AD_TYPE_LABEL, SURFACE_TYPE_LABEL, pluralize } from "@/lib/format";
+import { T, useI18n } from "@/i18n";
+import { placeName } from "@/i18n/shared";
+import { AD_TYPES } from "@/lib/format";
 import { listAdvertisements } from "@/services/advertisements.service";
 import { getCategories } from "@/services/categories.service";
 import { getLocation } from "@/services/locations.service";
@@ -21,9 +23,13 @@ import { MarkerLegend } from "./SurfaceMarker";
 // с первого раза — одна повторная попытка через секунду, прежде чем показать ошибку.
 const loadLeafletMap = () =>
   import("./LeafletMap").catch(() => new Promise<void>((r) => setTimeout(r, 1000)).then(() => import("./LeafletMap")));
+function MapLoading() {
+  const { t } = useI18n();
+  return <div className="absolute inset-0 animate-pulse bg-ink-100" aria-busy="true" aria-label={t("map.loadingMap")} />;
+}
 const LeafletMap = dynamic(loadLeafletMap, {
   ssr: false,
-  loading: () => <div className="absolute inset-0 animate-pulse bg-ink-100" aria-busy="true" aria-label="Загрузка карты" />,
+  loading: MapLoading,
 });
 
 type Props = {
@@ -35,8 +41,6 @@ type Props = {
   initialSurfaceId?: string;
 };
 
-const TYPES = Object.keys(AD_TYPE_LABEL) as AdType[];
-
 /**
  * Карта объявлений на реальных данных:
  *  - маркеры: GET /map/advertisements (фильтры категории и типа — на сервере);
@@ -44,6 +48,7 @@ const TYPES = Object.keys(AD_TYPE_LABEL) as AdType[];
  * Подложка — Leaflet + OpenStreetMap; маркеры загружаются только для видимой области (bbox).
  */
 export function MapExplorer({ variant = "home", initialQuery = "", initialCategory = "", initialSurfaceId }: Props) {
+  const { t } = useI18n();
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery.trim());
   const [categorySlug, setCategorySlug] = useState(initialCategory);
@@ -51,8 +56,8 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
   const [selectedId, setSelectedId] = useState<string | undefined>(initialSurfaceId);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(timer);
   }, [query]);
 
   const categories = useApiQuery("categories", getCategories);
@@ -208,27 +213,27 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
         <div className="flex h-10 min-w-0 flex-1 basis-72 items-center overflow-hidden rounded-control border border-ink-200 bg-surface focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
           <label className="flex h-full min-w-0 flex-1 items-center gap-2 pl-3">
             <Icon name="search" size={16} className="shrink-0 text-ink-400" />
-            <span className="sr-only">Поиск по карте</span>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск на карте" maxLength={100} className="h-full min-w-0 flex-1 bg-transparent pr-2 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none" />
+            <span className="sr-only">{t("map.searchLabel")}</span>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("map.searchPlaceholder")} maxLength={100} className="h-full min-w-0 flex-1 bg-transparent pr-2 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none" />
           </label>
           <CategorySelect value={categorySlug} onChange={(e) => setCategorySlug(e.target.value)} disabled={!categories.data} categories={categories.data} />
         </div>
-        <div className="flex rounded-control bg-ink-100 p-1" role="group" aria-label="Тип объявления">
-          {(["", ...TYPES] as const).map((t) => (
+        <div className="flex rounded-control bg-ink-100 p-1" role="group" aria-label={t("adType.label")}>
+          {(["", ...AD_TYPES] as const).map((v) => (
             <button
-              key={t || "all"}
+              key={v || "all"}
               type="button"
-              onClick={() => setType(t)}
-              aria-pressed={type === t}
-              className={cn("h-8 rounded-md px-3 text-xs font-bold transition-colors", type === t ? "bg-surface text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900")}
+              onClick={() => setType(v)}
+              aria-pressed={type === v}
+              className={cn("h-8 rounded-md px-3 text-xs font-bold transition-colors", type === v ? "bg-surface text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900")}
             >
-              {t ? AD_TYPE_LABEL[t] : "Все"}
+              {t(v ? `adType.${v}` : "common.all")}
             </button>
           ))}
         </div>
         {(filtering || selectedId) && (
           <button type="button" onClick={reset} className="h-10 px-2 text-sm font-semibold text-brand-700 hover:underline">
-            Сбросить
+            {t("common.reset")}
           </button>
         )}
       </div>
@@ -267,7 +272,7 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
             )}
             {map.loading && (
               <div className="pointer-events-none absolute left-1/2 top-3 z-[1000] -translate-x-1/2" aria-busy="true">
-                <span className="rounded-control bg-surface px-3 py-2 text-sm font-semibold shadow-card">Загрузка объявлений…</span>
+                <span className="rounded-control bg-surface px-3 py-2 text-sm font-semibold shadow-card">{t("map.loadingAds")}</span>
               </div>
             )}
             {map.error != null && (
@@ -277,7 +282,7 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
             )}
             {map.data && locations.length === 0 && (
               <div className="pointer-events-none absolute inset-x-3 bottom-16 z-[1000] mx-auto max-w-sm rounded-control bg-surface/95 px-4 py-3 text-center text-sm font-semibold shadow-card">
-                {filtering ? "В этой области по фильтрам ничего нет." : "В этой области пока нет групп с активными объявлениями."}
+                {filtering ? t("map.emptyFiltered") : t("map.emptyArea")}
               </div>
             )}
             <div className={cn("absolute bottom-6 left-3 z-[1000] hidden", fullscreen ? "lg:block" : "sm:block")}>
@@ -287,9 +292,9 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
             <button
               type="button"
               onClick={fullscreen ? exitFullscreen : enterFullscreen}
-              aria-label={fullscreen ? "Выйти из полноэкранного режима" : "Развернуть карту на весь экран"}
+              aria-label={fullscreen ? t("map.exitFullscreen") : t("map.enterFullscreen")}
               aria-pressed={fullscreen}
-              title={fullscreen ? "Выйти из полноэкранного режима" : "На весь экран"}
+              title={fullscreen ? t("map.exitFullscreen") : t("map.fullscreen")}
               className="absolute right-[10px] top-[104px] z-[1000] grid h-[42px] w-[42px] place-items-center rounded-[12px] border border-ink-200 bg-surface text-ink-900 shadow-lift transition-colors hover:bg-ink-50"
             >
               <Icon name={fullscreen ? "shrink" : "expand"} size={20} />
@@ -300,7 +305,7 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
                 onClick={exitFullscreen}
                 className="absolute bottom-4 left-1/2 z-[1000] flex h-10 -translate-x-1/2 items-center gap-1.5 rounded-full bg-night/90 px-4 text-sm font-bold text-white shadow-lift backdrop-blur hover:bg-night"
               >
-                <Icon name="x" size={16} /> Свернуть карту
+                <Icon name="x" size={16} /> {t("map.collapse")}
               </button>
             )}
           </div>
@@ -312,35 +317,35 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
             <div className="border-b border-ink-200 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wide text-brand-700">{SURFACE_TYPE_LABEL[selected.surfaceType]}</span>
-                  <h3 className="mt-0.5 font-extrabold leading-snug">{selected.name}</h3>
+                  <span className="text-xs font-bold uppercase tracking-wide text-brand-700">{t(`surface.${selected.surfaceType}`)}</span>
+                  <h3 className="mt-0.5 font-extrabold leading-snug">{placeName(t, selected.name)}</h3>
                   {selected.address && <p className="mt-1 text-sm text-ink-500">{selected.address}</p>}
                 </div>
-                <button type="button" onClick={() => setSelectedId(undefined)} aria-label="Закрыть поверхность" className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-900">
+                <button type="button" onClick={() => setSelectedId(undefined)} aria-label={t("map.closeSurface")} className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-900">
                   <Icon name="x" size={18} />
                 </button>
               </div>
               <div className="mt-3">
                 <div className="flex justify-between text-xs font-semibold text-ink-500">
-                  <span>Занято {selected.active} из {selected.max}</span>
-                  <span className="text-ink-900">Свободно {Math.max(0, selected.max - selected.active)}</span>
+                  <span>{t("map.taken", { used: selected.active, max: selected.max })}</span>
+                  <span className="text-ink-900">{t("map.free", { n: Math.max(0, selected.max - selected.active) })}</span>
                 </div>
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-ink-100">
                   <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (selected.active / Math.max(1, selected.max)) * 100)}%` }} />
                 </div>
               </div>
               <ButtonLink href={`/publish?surface=${selected.id}`} size="sm" className="mt-3 w-full">
-                <Icon name="plus" size={16} /> Разместить здесь
+                <Icon name="plus" size={16} /> {t("map.postHere")}
               </ButtonLink>
             </div>
           ) : (
             <div className="border-b border-ink-200 px-4 py-3">
-              <h3 className="font-extrabold">Объявления</h3>
-              <p className="text-xs text-ink-500">Выберите маркер, чтобы увидеть объявления поверхности</p>
+              <h3 className="font-extrabold">{t("nav.ads")}</h3>
+              <p className="text-xs text-ink-500">{t("map.pickMarker")}</p>
             </div>
           )}
           <div className="px-4 pt-3 text-xs font-semibold text-ink-500" aria-live="polite">
-            {ads.loading ? "Загрузка…" : ads.data ? pluralize(ads.data.meta?.total ?? list.length, ["объявление", "объявления", "объявлений"]) : ""}
+            {ads.loading ? t("common.loading") : ads.data ? t("common.ads", { n: ads.data.meta?.total ?? list.length }) : ""}
           </div>
           <ul className={cn("flex-1 space-y-3 overflow-y-auto p-4 pt-2", !full && "max-h-[520px] lg:max-h-none")}>
             {ads.error != null && (
@@ -355,7 +360,7 @@ export function MapExplorer({ variant = "home", initialQuery = "", initialCatego
             ))}
             {ads.data && list.length === 0 && (
               <li className="rounded-card border border-dashed border-ink-300 p-6 text-center text-sm text-ink-500">
-                {selected ? "На этой поверхности пока нет подходящих объявлений." : "Ничего не найдено. Измените запрос или фильтры."}
+                {selected ? t("map.emptySurface") : t("map.nothingFilters")}
               </li>
             )}
           </ul>
@@ -385,10 +390,10 @@ class MapErrorBoundary extends Component<{ children: ReactNode; onRetry: () => v
     return (
       <div role="alert" className="absolute inset-0 grid place-items-center bg-ink-100 p-6 text-center">
         <div>
-          <p className="font-bold">Карта не загрузилась</p>
-          <p className="mt-1 text-sm text-ink-500">Проверьте подключение к интернету и попробуйте ещё раз.</p>
+          <p className="font-bold"><T k="map.crashed" /></p>
+          <p className="mt-1 text-sm text-ink-500"><T k="error.checkInternet" /></p>
           <button type="button" onClick={this.props.onRetry} className="mt-4 rounded-control bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-hover">
-            Повторить
+            <T k="common.retry" />
           </button>
         </div>
       </div>

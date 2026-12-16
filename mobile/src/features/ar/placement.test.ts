@@ -229,6 +229,6 @@ test("поворот сглаживается коротким путём чер
 
 test("подсказка называет причину плохого трекинга", () => {
   const lost = nextPlacement(locked(), frame(500, { trackingNormal: false, trackingIssue: "light" }));
-  assert.match(placementHint(lost), /темно/);
+  assert.equal(placementHint(lost), "ar.dark");
   assert.equal(nextPlacement(lost, frame(533)).trackingIssue, null);
 });

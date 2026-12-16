@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/cn";
 import { NAV_ITEMS, isActive } from "./navItems";
 
@@ -12,9 +13,10 @@ import { NAV_ITEMS, isActive } from "./navItems";
  * центральная кнопка «Разместить» крупнее и приподнята. Учитывает safe area iPhone.
  */
 export function BottomNavView({ pathname }: { pathname: string | null }) {
+  const { t } = useI18n();
   return (
     <nav
-      aria-label="Основная навигация"
+      aria-label={t("nav.mainLabel")}
       className="fixed inset-x-0 bottom-0 z-50 bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
       <ul className="mx-auto grid h-16 max-w-xl grid-cols-5 md:h-[4.5rem] md:max-w-2xl">
@@ -36,7 +38,7 @@ export function BottomNavView({ pathname }: { pathname: string | null }) {
                   >
                     <Icon name="plus" size={28} strokeWidth={2.5} />
                   </span>
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               </li>
             );
@@ -53,7 +55,7 @@ export function BottomNavView({ pathname }: { pathname: string | null }) {
               >
                 {active && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-brand-600" />}
                 <Icon name={item.icon} size={22} strokeWidth={active ? 2.4 : 2} className={active && item.icon === "heart" ? "fill-current" : undefined} />
-                {item.label}
+                {t(item.label)}
               </Link>
             </li>
           );

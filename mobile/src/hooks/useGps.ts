@@ -117,13 +117,3 @@ export function useGps(active: boolean) {
 
   return { status, fix, canAskAgain, retry, currentFix };
 }
-
-export const GPS_MESSAGES: Record<GpsStatus, string> = {
-  checking: "Проверяем доступ к геолокации…",
-  denied: "Нет доступа к геолокации. Разрешите его, чтобы разместить объявление.",
-  disabled: "Геолокация выключена. Включите её в настройках телефона.",
-  searching: "Определяем местоположение…",
-  weak: `GPS недостаточно точный. Выйдите на открытое место — нужна точность до ${MAX_GPS_ACCURACY_METERS} м.`,
-  ready: "Местоположение определено",
-  error: "Не удалось получить местоположение. Попробуйте ещё раз.",
-};
