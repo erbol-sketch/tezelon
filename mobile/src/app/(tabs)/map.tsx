@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getMapLocations } from "@/api/services";
+import { CategorySelect } from "@/components/CategorySelect";
 import { type MapBounds, MapCanvas, type MapCanvasRef, type MapTarget } from "@/components/map/MapCanvas";
 import { T } from "@/components/ui";
 import { pluralize } from "@/lib/format";
@@ -29,6 +30,7 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<MapCanvasRef>(null);
   const [bounds, setBounds] = useState<MapBounds>(INITIAL_BOUNDS);
+  const [categoryId, setCategoryId] = useState("");
   const [items, setItems] = useState<MapLocation[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -41,8 +43,9 @@ export default function MapScreen() {
     const controller = new AbortController();
     const t = setTimeout(() => {
       setLoading(true);
-      getMapLocations({ bbox: bboxOf(bounds) }, controller.signal)
+      getMapLocations({ bbox: bboxOf(bounds), categoryId: categoryId || undefined }, controller.signal)
         .then((r) => {
+          if (controller.signal.aborted) return;
           setItems(r);
           setFailed(false);
         })
@@ -53,7 +56,16 @@ export default function MapScreen() {
       clearTimeout(t);
       controller.abort();
     };
-  }, [bounds]);
+  }, [bounds, categoryId]);
+
+  // Точки прежней категории убираем сразу, новые приходят по тому же bbox
+  const changeCategory = (id: string) => {
+    setCategoryId(id);
+    setItems([]);
+    setSelected(null);
+    setFailed(false);
+    setLoading(true);
+  };
 
   // Если доступ к геолокации уже дан — центрируем на пользователе (без запроса разрешения при открытии карты)
   useEffect(() => {
@@ -89,10 +101,13 @@ export default function MapScreen() {
         onPressEmpty={() => setSelected(null)}
       />
 
-      <View style={[styles.top, { top: insets.top + 8 }]}>
-        <View style={styles.pill}>
-          {loading ? <ActivityIndicator size="small" color={colors.brand600} /> : <Ionicons name="location" size={16} color={colors.brand600} />}
-          <T v="label">{failed ? "Не удалось загрузить" : items.length ? pluralize(items.length, ["место", "места", "мест"]) : "Здесь пока пусто"}</T>
+      <View pointerEvents="box-none" style={[styles.top, { top: insets.top + 8 }]}>
+        <View pointerEvents="box-none" style={styles.filters}>
+          <CategorySelect value={categoryId} onChange={changeCategory} style={styles.pill} />
+          <View style={styles.pill}>
+            {loading ? <ActivityIndicator size="small" color={colors.brand600} /> : <Ionicons name="location" size={16} color={colors.brand600} />}
+            <T v="label">{failed ? "Не удалось загрузить" : items.length ? pluralize(items.length, ["место", "места", "мест"]) : loading ? "Загрузка…" : "Здесь пока пусто"}</T>
+          </View>
         </View>
         <Pressable accessibilityLabel="Моё местоположение" onPress={locateMe} style={styles.round}>
           <Ionicons name="locate" size={22} color={colors.ink900} />
@@ -105,7 +120,8 @@ export default function MapScreen() {
             {selected.name}
           </T>
           <T v="caption" numberOfLines={1}>
-            {pluralize(selected.activeAdvertisementsCount, ["объявление", "объявления", "объявлений"])} из {selected.maxAdvertisements}
+            {pluralize(selected.activeAdvertisementsCount, ["объявление", "объявления", "объявлений"])}
+            {categoryId ? " в категории" : ` из ${selected.maxAdvertisements}`}
           </T>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 10 }}>
             {selected.previews.map((p) => (
@@ -124,7 +140,8 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-  top: { position: "absolute", left: 12, right: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  top: { position: "absolute", left: 12, right: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+  filters: { flexShrink: 1, alignItems: "flex-start", gap: 8 },
   pill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.surface, borderRadius: radius.full, paddingHorizontal: 14, height: 40, ...shadow.card },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", ...shadow.card },
   sheet: { position: "absolute", left: 12, right: 12, bottom: 12, backgroundColor: colors.surface, borderRadius: radius.xl, padding: 16, ...shadow.card },

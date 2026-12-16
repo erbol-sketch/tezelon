@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, Tabs } from "expo-router";
 import { type ColorValue, StyleSheet, View } from "react-native";
+import { TabButton } from "@/components/TabButton";
 import type { IconName } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { colors, fonts } from "@/theme";
@@ -20,6 +21,8 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.brand600,
         tabBarInactiveTintColor: colors.ink500,
+        tabBarLabelPosition: "below-icon",
+        tabBarButton: (props) => <TabButton {...props} />,
         tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
         tabBarStyle: { backgroundColor: colors.canvas, borderTopWidth: 0, elevation: 0 },
         sceneStyle: { backgroundColor: colors.canvas },
@@ -36,6 +39,7 @@ export default function TabsLayout() {
               <Ionicons name="add" size={28} color="#fff" />
             </View>
           ),
+          tabBarButton: (props) => <TabButton {...props} highlight={false} />,
           tabBarActiveTintColor: colors.ink500,
         }}
         listeners={{

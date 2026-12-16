@@ -20,9 +20,8 @@
     "android": {
       "package": "uz.tezelon.app",
       "adaptiveIcon": {
-        "backgroundColor": "#f2f8f4",
+        "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "permissions": [
@@ -42,8 +41,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#f2f8f4",
-          "image": "./assets/icon.png",
-          "imageWidth": 120
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 140
         }
       ],
       "expo-secure-store",
