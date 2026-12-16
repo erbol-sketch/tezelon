@@ -1,5 +1,6 @@
 import {
   ViroARScene,
+  ViroARTrackingReasonConstants,
   type ViroAnchor,
   type ViroCameraARHitTest,
   ViroMaterials,
@@ -7,15 +8,31 @@ import {
   ViroQuad,
   ViroText,
   ViroTrackingStateConstants,
+  type ViroTrackingReason,
   type ViroTrackingState,
 } from "@reactvision/react-viro";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { initialPlacement, nextPlacement, type PlacementState, type Vec3 } from "./placement";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { type HitResult, initialPlacement, nextPlacement, type PlacementState, type TrackingIssue, type Vec3 } from "./placement";
 
 /** Единый размер листовки для всех пользователей: A3, 30 × 42 см. */
 export const FLYER_WIDTH = 0.3;
 export const FLYER_HEIGHT = 0.42;
 const BORDER = 0.012;
+
+/** Viro молчит, пока камера почти неподвижна: после такой паузы запрашиваем hit-test сами */
+const SILENCE_MS = 80;
+const POLL_TICK_MS = 60;
+/** Ответ на запрос мог не прийти (сцена пересоздаётся) — через это время пробуем снова */
+const POLL_TIMEOUT_MS = 1000;
+/** Листовку двигаем до ~30 раз в секунду, интерфейс поверх камеры обновляем ~10 раз */
+const SCENE_MS = 33;
+const UI_MS = 100;
+
+const ISSUES: Partial<Record<ViroTrackingReason, TrackingIssue>> = {
+  [ViroARTrackingReasonConstants.TRACKING_REASON_EXCESSIVE_MOTION]: "motion",
+  [ViroARTrackingReasonConstants.TRACKING_REASON_INSUFFICIENT_FEATURES]: "features",
+  [ViroARTrackingReasonConstants.TRACKING_REASON_INSUFFICIENT_LIGHT]: "light",
+};
 
 export type TakeScreenshot = (fileName: string, saveToCameraRoll: boolean) => Promise<{ success: boolean; url?: string; errorCode?: number }>;
 
@@ -40,8 +57,8 @@ interface SceneProps {
 }
 
 /**
- * AR-сцена: только вертикальные плоскости, hit-test из центра камеры в каждом кадре,
- * листовка автоматически ставится на найденную стену и повёрнута по её плоскости.
+ * AR-сцена: только вертикальные плоскости, hit-test из центра камеры.
+ * Листовка ставится на найденную стену вертикально и после подтверждения закрепляется (см. placement.ts).
  */
 export function WallScene(props: SceneProps) {
   const nav = props.arSceneNavigator;
@@ -51,6 +68,9 @@ export function WallScene(props: SceneProps) {
   const tracking = useRef(false);
   const verticalAnchors = useRef(new Set<string>());
   const lastEmit = useRef(0);
+  const lastDraw = useRef(0);
+  const scene = useRef<ViroARScene>(null);
+  const lastHitTest = useRef(0);
 
   useEffect(() => {
     bridge.onScreenshotReady(nav.takeScreenshot);
@@ -67,32 +87,74 @@ export function WallScene(props: SceneProps) {
     const prevStatus = state.current.status;
     state.current = next;
     const now = Date.now();
-    // Обновление React-состояния не чаще ~10 раз в секунду (hit-test приходит каждый кадр)
-    if (force || now - lastEmit.current > 100 || next.status !== prevStatus) {
-      lastEmit.current = now;
+    const changed = force || next.status !== prevStatus;
+    // Hit-test может приходить каждый кадр — ограничиваем частоту обновлений React
+    if (changed || now - lastDraw.current >= SCENE_MS) {
+      lastDraw.current = now;
       setPlacement(next);
+    }
+    if (changed || now - lastEmit.current >= UI_MS) {
+      lastEmit.current = now;
       bridge.onPlacement(next);
     }
   };
 
-  const onTrackingUpdated = (s: ViroTrackingState) => {
+  const onTrackingUpdated = (s: ViroTrackingState, reason: ViroTrackingReason) => {
     tracking.current = s === ViroTrackingStateConstants.TRACKING_NORMAL;
     if (!tracking.current) {
-      push(nextPlacement(state.current, { now: Date.now(), trackingNormal: false, hasVerticalPlane: false, cameraPosition: null, hits: null }), true);
+      push(nextPlacement(state.current, { now: Date.now(), trackingNormal: false, hasVerticalPlane: false, cameraPosition: null, hits: null, trackingIssue: ISSUES[reason] ?? null }), true);
     }
   };
 
-  const onHitTest = (e: ViroCameraARHitTest) => {
+  const applyHits = (cameraPosition: Vec3 | null, hits: HitResult[], force = false) => {
+    lastHitTest.current = Date.now();
     push(
       nextPlacement(state.current, {
         now: Date.now(),
         trackingNormal: tracking.current,
         hasVerticalPlane: verticalAnchors.current.size > 0,
-        cameraPosition: (e.cameraOrientation?.position as Vec3) ?? null,
-        hits: (e.hitTestResults ?? []) as unknown as Parameters<typeof nextPlacement>[1]["hits"],
+        cameraPosition,
+        hits,
       }),
+      force,
     );
   };
+
+  const onHitTest = (e: ViroCameraARHitTest) =>
+    applyHits((e.cameraOrientation?.position as Vec3) ?? null, (e.hitTestResults ?? []) as unknown as HitResult[]);
+
+  // Viro присылает onCameraARHitTest, только если за кадр камера сдвинулась больше чем на 1 мм или 0,16°.
+  // Когда телефон держат ровно, выполняем такой же настоящий hit-test по направлению камеры сами.
+  const poll = useEffectEvent(async (isActive: () => boolean) => {
+    const view = scene.current;
+    if (!view || !tracking.current) return;
+    const startedAt = Date.now();
+    const camera = await view.getCameraOrientationAsync();
+    const hits = await view.performARHitTestWithRay(camera.forward as Vec3);
+    // Пока ждали ответ, сцена закрылась или пришли более свежие данные от Viro
+    if (!isActive() || lastHitTest.current > startedAt) return;
+    applyHits(camera.position as Vec3, (hits ?? []) as HitResult[], true);
+  });
+
+  useEffect(() => {
+    let active = true;
+    let busySince: number | null = null;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (now - lastHitTest.current < SILENCE_MS || (busySince !== null && now - busySince < POLL_TIMEOUT_MS)) return;
+      busySince = now;
+      // Ответ, пришедший после таймаута, не применяем: он уже не описывает текущий кадр
+      poll(() => active && busySince === now)
+        .catch(() => undefined)
+        .finally(() => {
+          if (busySince === now) busySince = null;
+        });
+    }, POLL_TICK_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   const onAnchor = (a: ViroAnchor) => {
     if (a?.type === "plane" && a.alignment === "Vertical") verticalAnchors.current.add(a.anchorId);
@@ -109,6 +171,7 @@ export function WallScene(props: SceneProps) {
 
   return (
     <ViroARScene
+      ref={scene}
       anchorDetectionTypes={["planesVertical"]}
       onTrackingUpdated={onTrackingUpdated}
       onCameraARHitTest={onHitTest}
@@ -118,8 +181,8 @@ export function WallScene(props: SceneProps) {
     >
       {pose && (
         <ViroNode position={pose.position} rotation={pose.rotation}>
-          {/* Локальная ось Y плоскости — нормаль стены; поворот −90° по X кладёт листовку на стену */}
-          <ViroNode rotation={[-90, 0, 0]} position={[0, 0.002, 0]}>
+          {/* Лицевая сторона листовки — локальная ось +Z, верх — вертикаль мира (см. wallYaw) */}
+          <ViroNode position={[0, 0, 0.002]}>
             <ViroQuad width={w} height={h} materials={[contentMaterial ?? "tezPaper"]} />
             {!contentMaterial && (
               <ViroText

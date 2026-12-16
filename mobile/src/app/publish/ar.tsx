@@ -130,6 +130,7 @@ export default function ArPlacementScreen() {
     // Повторная проверка в момент нажатия: только по свежему состоянию AR и GPS
     const fix = gps.currentFix();
     const shotFn = shot;
+    if (captureEnabled && !canCapture(placement, Date.now())) return setError("Наведите камеру на листок и попробуйте ещё раз.");
     if (!arRunning || tagged.bridge !== bridge || !canCapture(tagged.s, Date.now()) || !fix || fix.mocked || !shotFn || shotFn.bridge !== bridge || !session || !draft) return;
     setError(null);
     setBusy("capture");
