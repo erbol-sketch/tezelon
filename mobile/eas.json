@@ -11,8 +11,14 @@
       "android": { "buildType": "apk", "image": "sdk-58" }
     },
     "preview": {
+      "developmentClient": false,
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://tezelon-backend.onrender.com/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://tezelon-eight.vercel.app"
+      },
+      "android": { "buildType": "apk", "image": "sdk-58" }
     },
     "production": {
       "autoIncrement": true
