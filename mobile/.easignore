@@ -1,0 +1,44 @@
+# Что НЕ отправляется в EAS Build.
+# Сборка запускается из mobile/ с переменными EAS_NO_VCS=1 и EAS_PROJECT_ROOT=<абсолютный путь к mobile>:
+# тогда корень архива — эта папка, а backend/ и frontend/ в него не попадают.
+# Этот файл ЗАМЕНЯЕТ .gitignore для загрузки, поэтому всё нужное исключено явно.
+
+# Зависимости (junction на D:) — устанавливаются на сервере сборки из package-lock.json
+node_modules/
+
+# Expo / Metro / сборка
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+
+# Нативные папки генерируются на сервере (Continuous Native Generation)
+/android
+/ios
+.kotlin/
+*.orig.*
+
+# Локальные настройки инструментов
+.claude/
+.vscode/
+.idea/
+.DS_Store
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Секреты: переменные окружения задаются в EAS (eas env), а не файлами
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist

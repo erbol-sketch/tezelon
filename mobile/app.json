@@ -1,0 +1,98 @@
+{
+  "expo": {
+    "name": "TezElon",
+    "slug": "tezelon-mobile",
+    "scheme": "tezelon",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f2f8f4",
+    "ios": {
+      "bundleIdentifier": "uz.tezelon.app",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Камера нужна, чтобы разместить объявление на стене в режиме дополненной реальности.",
+        "NSLocationWhenInUseUsageDescription": "Геолокация нужна, чтобы подтвердить, что объявление размещается на месте, и показать объявления рядом.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "uz.tezelon.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#f2f8f4",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
+      "blockedPermissions": [
+        "ACCESS_BACKGROUND_LOCATION",
+        "RECORD_AUDIO"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f2f8f4",
+          "image": "./assets/icon.png",
+          "imageWidth": 120
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Геолокация нужна, чтобы подтвердить, что объявление размещается на месте, и показать объявления рядом.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Доступ к фото нужен, чтобы добавить изображение в объявление.",
+          "cameraPermission": "Камера нужна, чтобы разместить объявление на стене в режиме дополненной реальности.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "@reactvision/react-viro",
+        {
+          "provider": "none",
+          "telemetry": false,
+          "ios": {
+            "cameraUsagePermission": "Камера нужна, чтобы разместить объявление на стене в режиме дополненной реальности."
+          },
+          "android": {
+            "xRMode": [
+              "AR"
+            ]
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "androidMapsEnabled": false,
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "279aad9e-ed63-440b-b398-ffedb3d6a66a"
+      }
+    },
+    "owner": "tezelon-app"
+  }
+}
