@@ -83,7 +83,6 @@
       "typedRoutes": true
     },
     "extra": {
-      "androidMapsEnabled": false,
       "router": {
         "asyncRoutes": {
           "web": true

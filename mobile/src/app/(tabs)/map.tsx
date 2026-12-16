@@ -1,52 +1,47 @@
 import { Ionicons } from "@expo/vector-icons";
-import Constants from "expo-constants";
 import { Image } from "expo-image";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import MapView, { Marker, type Region } from "react-native-maps";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getMapLocations } from "@/api/services";
-import { EmptyState, T } from "@/components/ui";
+import { type MapBounds, MapCanvas, type MapCanvasRef, type MapTarget } from "@/components/map/MapCanvas";
+import { T } from "@/components/ui";
 import { pluralize } from "@/lib/format";
 import { colors, fonts, radius, shadow } from "@/theme";
-import type { MapLocation, MarkerColor } from "@/types/domain";
+import type { MapLocation } from "@/types/domain";
 
 /** Ташкент — стартовая область, пока нет координат пользователя. */
-const INITIAL: Region = { latitude: 41.3111, longitude: 69.2797, latitudeDelta: 0.08, longitudeDelta: 0.08 };
-
-const MARKER: Record<MarkerColor, string> = { neutral: "#64748b", green: colors.brand600, orange: "#ea8a0c", red: colors.danger600 };
+const INITIAL: MapTarget = { latitude: 41.3111, longitude: 69.2797, delta: 0.08 };
+const INITIAL_BOUNDS: MapBounds = [
+  INITIAL.longitude - INITIAL.delta / 2,
+  INITIAL.latitude - INITIAL.delta / 2,
+  INITIAL.longitude + INITIAL.delta / 2,
+  INITIAL.latitude + INITIAL.delta / 2,
+];
 
 const clamp = (n: number, lim: number) => Math.max(-lim, Math.min(lim, n));
-const bboxOf = (r: Region) =>
-  [
-    clamp(r.longitude - r.longitudeDelta / 2, 180),
-    clamp(r.latitude - r.latitudeDelta / 2, 90),
-    clamp(r.longitude + r.longitudeDelta / 2, 180),
-    clamp(r.latitude + r.latitudeDelta / 2, 90),
-  ]
-    .map((n) => n.toFixed(5))
-    .join(",");
-
-const mapsAvailable = Platform.OS !== "android" || Boolean(Constants.expoConfig?.extra?.androidMapsEnabled);
+const bboxOf = ([west, south, east, north]: MapBounds) =>
+  [clamp(west, 180), clamp(south, 90), clamp(east, 180), clamp(north, 90)].map((n) => n.toFixed(5)).join(",");
 
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
-  const mapRef = useRef<MapView>(null);
-  const [region, setRegion] = useState<Region>(INITIAL);
+  const mapRef = useRef<MapCanvasRef>(null);
+  const [bounds, setBounds] = useState<MapBounds>(INITIAL_BOUNDS);
   const [items, setItems] = useState<MapLocation[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<MapLocation | null>(null);
   const [hasLocation, setHasLocation] = useState(false);
+  const [sheetHeight, setSheetHeight] = useState(0);
 
   // Загружаем только видимую область, с задержкой после остановки карты
   useEffect(() => {
     const controller = new AbortController();
     const t = setTimeout(() => {
       setLoading(true);
-      getMapLocations({ bbox: bboxOf(region) }, controller.signal)
+      getMapLocations({ bbox: bboxOf(bounds) }, controller.signal)
         .then((r) => {
           setItems(r);
           setFailed(false);
@@ -58,7 +53,7 @@ export default function MapScreen() {
       clearTimeout(t);
       controller.abort();
     };
-  }, [region]);
+  }, [bounds]);
 
   // Если доступ к геолокации уже дан — центрируем на пользователе (без запроса разрешения при открытии карты)
   useEffect(() => {
@@ -67,7 +62,7 @@ export default function MapScreen() {
         if (!p.granted) return;
         setHasLocation(true);
         const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-        mapRef.current?.animateToRegion({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 }, 400);
+        mapRef.current?.centerOn({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, delta: 0.02 });
       })
       .catch(() => undefined);
   }, []);
@@ -77,45 +72,22 @@ export default function MapScreen() {
     if (!p.granted) return;
     setHasLocation(true);
     const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-    mapRef.current?.animateToRegion({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 400);
+    mapRef.current?.centerOn({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, delta: 0.01 });
   }, []);
-
-  if (!mapsAvailable) {
-    return (
-      <View style={{ flex: 1, paddingTop: insets.top }}>
-        <EmptyState icon="map-outline" title="Карта не настроена" text="Для карты на Android нужен ключ Google Maps в сборке приложения." />
-      </View>
-    );
-  }
 
   return (
     <View style={{ flex: 1 }}>
-      <MapView
+      <MapCanvas
         ref={mapRef}
-        style={StyleSheet.absoluteFill}
-        initialRegion={INITIAL}
-        onRegionChangeComplete={setRegion}
+        initial={INITIAL}
+        items={items}
         showsUserLocation={hasLocation}
-        showsMyLocationButton={false}
-        toolbarEnabled={false}
-        onPress={() => setSelected(null)}
-      >
-        {items.map((l) => (
-          <Marker
-            key={l.locationId}
-            coordinate={{ latitude: l.coordinates.coordinates[1], longitude: l.coordinates.coordinates[0] }}
-            onPress={(e) => {
-              e.stopPropagation();
-              setSelected(l);
-            }}
-            tracksViewChanges={false}
-          >
-            <View style={[styles.marker, { backgroundColor: MARKER[l.markerColor ?? "neutral"] }]}>
-              <T style={styles.markerText}>{l.activeAdvertisementsCount}</T>
-            </View>
-          </Marker>
-        ))}
-      </MapView>
+        topInset={insets.top + 8 + 44}
+        bottomInset={selected ? sheetHeight + 12 : 0}
+        onBoundsChange={setBounds}
+        onSelect={setSelected}
+        onPressEmpty={() => setSelected(null)}
+      />
 
       <View style={[styles.top, { top: insets.top + 8 }]}>
         <View style={styles.pill}>
@@ -128,7 +100,7 @@ export default function MapScreen() {
       </View>
 
       {selected && (
-        <View style={[styles.sheet, { paddingBottom: 12 }]}>
+        <View onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)} style={[styles.sheet, { paddingBottom: 12 }]}>
           <T v="title" numberOfLines={1}>
             {selected.name}
           </T>
@@ -152,8 +124,6 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-  marker: { minWidth: 30, height: 30, borderRadius: 15, paddingHorizontal: 6, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#fff" },
-  markerText: { color: "#fff", fontFamily: fonts.bold, fontSize: 13, lineHeight: 16 },
   top: { position: "absolute", left: 12, right: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   pill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.surface, borderRadius: radius.full, paddingHorizontal: 14, height: 40, ...shadow.card },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", ...shadow.card },
