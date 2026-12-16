@@ -42,6 +42,12 @@ export default function RootLayout() {
             <Stack.Screen name="my-ads" options={{ title: "Мои объявления" }} />
             <Stack.Screen name="profile-edit" options={{ title: "Редактирование профиля" }} />
             <Stack.Screen name="settings" options={{ title: "Настройки и безопасность" }} />
+            <Stack.Screen name="admin/index" options={{ title: "Админ-панель" }} />
+            <Stack.Screen name="admin/moderation" options={{ title: "Модерация" }} />
+            <Stack.Screen name="admin/reports" options={{ title: "Жалобы" }} />
+            <Stack.Screen name="admin/locations" options={{ title: "Поверхности" }} />
+            <Stack.Screen name="admin/users" options={{ title: "Пользователи" }} />
+            <Stack.Screen name="admin/broadcast" options={{ title: "Рассылка" }} />
             <Stack.Screen name="login" options={{ title: "Вход", presentation: "modal" }} />
             <Stack.Screen name="register" options={{ title: "Регистрация", presentation: "modal" }} />
             <Stack.Screen name="publish" options={{ headerShown: false, presentation: "fullScreenModal", gestureEnabled: false }} />

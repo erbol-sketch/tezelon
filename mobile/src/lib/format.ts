@@ -41,5 +41,8 @@ export const daysBetween = (from: string, to: string) => Math.max(0, Math.ceil((
 /** Сколько полных дней осталось до даты (по текущему времени). */
 export const daysLeft = (iso: string | null | undefined) => (iso ? daysBetween(new Date().toISOString(), iso) : null);
 
+export const formatDateTime = (iso: string) =>
+  new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
 export const formatDate = (iso: string) =>
   new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" }).format(new Date(iso));

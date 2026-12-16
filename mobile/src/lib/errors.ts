@@ -17,11 +17,13 @@ const CODES: Record<string, string> = {
   LOCATION_UNAVAILABLE: "Это место сейчас недоступно для публикации.",
   GROUP_BUSY: "Группа сейчас обновляется. Попробуйте ещё раз через несколько секунд.",
   CAPTURE_NOT_VERIFIED: "Снимок места ещё не проверен. Сделайте снимок заново.",
+  SELF_MODERATION_FORBIDDEN: "Нельзя одобрить собственное объявление — это должен сделать другой администратор.",
+  IDEMPOTENCY_KEY_REUSED: "Этот запрос уже использован для другого текста. Измените текст и попробуйте снова.",
   NETWORK: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.",
 };
 
 /** Понятное пользователю сообщение для ошибки API. Тексты backend — английские, поэтому переводим по статусу и коду. */
-export function errorMessage(e: unknown, context: "login" | "register" | "default" = "default"): string {
+export function errorMessage(e: unknown, context: "login" | "register" | "admin" | "default" = "default"): string {
   if (!(e instanceof ApiError)) return "Что-то пошло не так. Попробуйте ещё раз.";
   if (e.code === "PRESENCE_VERIFICATION_FAILED") {
     const reasons = (e.errors as { reasons?: string[] } | undefined)?.reasons ?? [];
@@ -34,6 +36,8 @@ export function errorMessage(e: unknown, context: "login" | "register" | "defaul
   if (e.status === 0) return e.message;
   if (context === "login" && e.status === 401) return "Неверный email или пароль.";
   if (context === "register" && e.status === 409) return "Этот email или имя пользователя уже заняты.";
+  if (context === "admin" && e.status === 409) return "Данные уже изменились: возможно, это обработал другой администратор. Закройте окно и проверьте список.";
+  if (context === "admin" && e.status === 403) return "Недостаточно прав для этого действия.";
   if (e.status === 400) return "Проверьте правильность заполнения полей.";
   if (e.status === 401) return "Сессия истекла. Войдите снова.";
   if (e.status === 403) return "Действие недоступно для вашего аккаунта.";

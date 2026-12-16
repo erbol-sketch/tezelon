@@ -1,7 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import { Alert, Linking, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getMe } from "@/api/services";
 import { Button, Card, EmptyState, MenuRow, T } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
 import { useUnreadCount } from "@/hooks/useUnreadCount";
@@ -10,7 +12,23 @@ import { colors, fonts } from "@/theme";
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { status, user, logout } = useAuth();
+  const { status, user, logout, updateUser } = useAuth();
+
+  // Приложение запустили без сети — профиль и роль догружаются при открытии вкладки
+  const missing = status === "authenticated" && !user;
+  useFocusEffect(
+    useCallback(() => {
+      if (!missing) return;
+      let active = true;
+      getMe()
+        .then((me) => active && updateUser(me))
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [missing, updateUser]),
+  );
+
   const unread = useUnreadCount();
 
   const support = (
@@ -80,6 +98,12 @@ export default function ProfileScreen() {
         <View style={styles.sep} />
         <MenuRow icon="shield-checkmark-outline" title="Настройки и безопасность" hint="Пароль, разрешения" onPress={() => router.push("/settings")} />
       </Card>
+
+      {user?.role === "admin" && (
+        <Card style={{ padding: 0, overflow: "hidden" }}>
+          <MenuRow icon="construct-outline" title="Админ-панель" hint="Модерация, жалобы, пользователи" onPress={() => router.push("/admin")} />
+        </Card>
+      )}
 
       {support}
 
