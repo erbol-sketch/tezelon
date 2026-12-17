@@ -1,6 +1,7 @@
 import type { AdType, MarkerColor } from "@/types/domain";
 
-export const AD_TYPES: AdType[] = ["virtual_paper", "graffiti", "photo"];
+/** Форматы, доступные для выбора. Старые объявления типа graffiti по-прежнему отображаются, но новые не создаются. */
+export const AD_TYPES: AdType[] = ["virtual_paper", "photo"];
 
 /** Те же пороги, что в backend (utils/markerColor.js). */
 export const getMarkerColor = (count: number): MarkerColor | null => {

@@ -154,7 +154,7 @@ export const uploadCapture = async (sessionId: string, fileUri: string, meta: Ca
   return (await apiFetch<UploadResult>("/upload/image", { method: "POST", body: form, timeoutMs: 120_000 })).data;
 };
 
-/** POST /upload/image, purpose=content — изображение самого объявления (фото / граффити). */
+/** POST /upload/image, purpose=content — изображение самого объявления (формат «Фото»). */
 export const uploadContent = async (sessionId: string, fileUri: string, mimeType = "image/jpeg") => {
   const form = new FormData();
   form.append("publicationSessionId", sessionId);

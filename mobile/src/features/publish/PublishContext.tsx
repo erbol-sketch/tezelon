@@ -9,7 +9,7 @@ export interface AdDraft {
   categoryName: string;
   type: AdType;
   durationDays: number;
-  /** Локальный файл изображения объявления (для фото и граффити), уже загружен в сессию */
+  /** Локальный файл изображения объявления (для формата «Фото»), уже загружен в сессию */
   contentUri?: string;
 }
 

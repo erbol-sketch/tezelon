@@ -37,7 +37,7 @@ export const uploadCapture = async (sessionId: string, image: Blob, meta: Captur
   return (await apiFetch<UploadResult>("/upload/image", { method: "POST", body: form })).data;
 };
 
-/** POST /upload/image, purpose=content — изображение объявления (для photo и graffiti). */
+/** POST /upload/image, purpose=content — изображение объявления (для photo). */
 export const uploadContent = async (sessionId: string, image: File) => {
   const form = new FormData();
   form.append("publicationSessionId", sessionId);

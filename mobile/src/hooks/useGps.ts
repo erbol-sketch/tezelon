@@ -1,119 +1,121 @@
 import * as Location from "expo-location";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { askToEnableLocation, getLocationAccess } from "@/features/location/access";
+import { type GpsFix, rateFix, toFix } from "@/features/location/fix";
 import { MAX_GPS_ACCURACY_METERS } from "@/lib/config";
 
 /**
- * Настоящая геолокация ОС (GPS / ГЛОНАСС / Wi-Fi) через expo-location.
+ * Настоящая геолокация ОС (GPS / ГЛОНАСС / Wi-Fi) через expo-location для размещения объявления.
  *
  * Состояния:
  * - checking      — проверяем разрешение и службы;
  * - denied        — пользователь запретил доступ (можно открыть настройки);
+ * - limited       — разрешено только приблизительное местоположение: нужной точности не будет;
  * - disabled      — геолокация выключена в системе;
- * - searching     — ждём координаты;
+ * - searching     — ждём свежие координаты (в том числе после потери сигнала);
  * - weak          — координаты есть, но точность хуже допустимой (backend требует ≤ 10 м);
- * - ready         — координаты достаточной точности;
+ * - ready         — свежие координаты достаточной точности;
  * - error         — иная ошибка ОС.
  *
- * Пока экран активен, координаты обновляются непрерывно (watchPositionAsync).
- * При уходе в фон подписка снимается, при возвращении — проверка повторяется.
+ * Пока active, координаты обновляются непрерывно (watchPositionAsync). Экран снимает active при уходе в фон,
+ * поэтому при возвращении разрешение и службы проверяются заново.
  * Координаты нигде не подменяются: только то, что вернула ОС.
  */
-export type GpsStatus = "checking" | "denied" | "disabled" | "searching" | "weak" | "ready" | "error";
+export type GpsStatus = "checking" | "denied" | "limited" | "disabled" | "searching" | "weak" | "ready" | "error";
 
-export interface GpsFix {
-  latitude: number;
-  longitude: number;
-  accuracy: number;
-  /** Время измерения от ОС, мс */
-  timestamp: number;
-  /** Android: признак фиктивного местоположения (mock provider) */
-  mocked?: boolean;
-}
-
-/** Фикс старше этого не считается актуальным для съёмки. */
-const MAX_FIX_AGE_MS = 15_000;
+const CHECK_MS = 2_000;
+/** ОС молчит дольше этого — подписываемся заново */
+const RESTART_MS = 20_000;
 
 export function useGps(active: boolean) {
   const [status, setStatus] = useState<GpsStatus>("checking");
   const [fix, setFix] = useState<GpsFix | null>(null);
   const [canAskAgain, setCanAskAgain] = useState(true);
-  const subRef = useRef<Location.LocationSubscription | null>(null);
   const [attempt, setAttempt] = useState(0);
-
-  const stop = () => {
-    subRef.current?.remove();
-    subRef.current = null;
-  };
+  const latest = useRef<GpsFix | null>(null);
+  // Системные окна показываем один раз за экран и по кнопке: закрытие окна само возвращает приложение в active
+  const mayAsk = useRef(true);
 
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
+    let starting = true;
+    let blocked: "denied" | "limited" | "disabled" | null = null;
+    let lastEvent = Date.now();
+    let sub: Location.LocationSubscription | null = null;
+
+    const rate = () => (latest.current ? rateFix(latest.current, Date.now(), MAX_GPS_ACCURACY_METERS) : "searching");
+    const restart = () => {
+      if (!cancelled) setAttempt((a) => a + 1);
+    };
 
     (async () => {
-      setStatus("checking");
+      const ask = mayAsk.current;
+      mayAsk.current = false;
       try {
-        let perm = await Location.getForegroundPermissionsAsync();
-        if (!perm.granted && perm.canAskAgain) perm = await Location.requestForegroundPermissionsAsync();
+        const access = await getLocationAccess(ask);
         if (cancelled) return;
-        setCanAskAgain(perm.canAskAgain);
-        if (!perm.granted) return setStatus("denied");
-
-        if (!(await Location.hasServicesEnabledAsync())) {
-          if (!cancelled) setStatus("disabled");
-          return;
+        setCanAskAgain(access.canAskAgain);
+        if (access.state !== "ok") {
+          blocked = access.state;
+          return setStatus(access.state);
         }
-        if (cancelled) return;
-        setStatus("searching");
+        setStatus(rate());
 
-        const sub = await Location.watchPositionAsync(
-          { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0, mayShowUserSettingsDialog: true },
+        const next = await Location.watchPositionAsync(
+          { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0, mayShowUserSettingsDialog: ask },
           (p) => {
-            const next: GpsFix = {
-              latitude: p.coords.latitude,
-              longitude: p.coords.longitude,
-              accuracy: p.coords.accuracy ?? Number.POSITIVE_INFINITY,
-              timestamp: p.timestamp,
-              mocked: p.mocked,
-            };
-            setFix(next);
-            setStatus(next.accuracy <= MAX_GPS_ACCURACY_METERS ? "ready" : "weak");
+            if (cancelled) return;
+            lastEvent = Date.now();
+            latest.current = toFix(p);
+            setFix(latest.current);
+            setStatus(rate());
           },
-          () => setStatus("error"),
+          () => {
+            // Кратковременная ошибка не отменяет ещё свежие координаты
+            if (!cancelled && rate() === "searching") setStatus("error");
+          },
         );
-        if (cancelled) sub.remove();
-        else subRef.current = sub;
+        if (cancelled) next.remove();
+        else sub = next;
       } catch {
         if (!cancelled) setStatus("error");
+      } finally {
+        starting = false;
       }
     })();
 
+    // Потеря сигнала и выключение геолокации приходят не событием, а тишиной
+    const timer = setInterval(() => {
+      if (starting || blocked === "denied" || blocked === "limited") return;
+      if (blocked === "disabled") {
+        Location.hasServicesEnabledAsync()
+          .then((on) => on && restart())
+          .catch(() => undefined);
+        return;
+      }
+      if (rate() === "searching") setStatus((s) => (s === "error" ? s : "searching"));
+      if (Date.now() - lastEvent > RESTART_MS) restart();
+    }, CHECK_MS);
+
     return () => {
       cancelled = true;
-      stop();
+      clearInterval(timer);
+      sub?.remove();
     };
   }, [active, attempt]);
 
-  // Возвращение из фона (например, из настроек): повторяем проверку разрешения и служб
-  useEffect(() => {
-    if (!active) return;
-    let prev: string = AppState.currentState ?? "active";
-    const sub = AppState.addEventListener("change", (s) => {
-      if (prev.match(/inactive|background/) && s === "active") setAttempt((a) => a + 1);
-      prev = s;
-    });
-    return () => sub.remove();
-  }, [active]);
+  const retry = useCallback(async () => {
+    mayAsk.current = true;
+    if (status === "disabled") await askToEnableLocation();
+    setAttempt((a) => a + 1);
+  }, [status]);
 
-  const retry = useCallback(() => setAttempt((a) => a + 1), []);
-
-  /** Актуальный фикс с нужной точностью на момент съёмки, иначе null. */
+  /** Актуальный фикс с нужной точностью на момент вызова, иначе null. Вызывать из обработчиков, не при отрисовке. */
   const currentFix = useCallback((): GpsFix | null => {
-    if (!fix) return null;
-    if (fix.accuracy > MAX_GPS_ACCURACY_METERS) return null;
-    if (Date.now() - fix.timestamp > MAX_FIX_AGE_MS) return null;
-    return fix;
-  }, [fix]);
+    const f = latest.current;
+    return f && rateFix(f, Date.now(), MAX_GPS_ACCURACY_METERS) === "ready" ? f : null;
+  }, []);
 
   return { status, fix, canAskAgain, retry, currentFix };
 }

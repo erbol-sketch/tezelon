@@ -62,12 +62,15 @@ test("оценочные плоскости и облако точек не сч
     { type: "EstimatedHorizontalPlane", transform: { position: [0, -1, -0.5] as [number, number, number], rotation: [0, 0, 0] as [number, number, number] } },
   ];
   const s = run([frame(0, { hits }), frame(1000, { hits })]);
-  assert.equal(s.status, "searching");
+  assert.equal(s.status, "scanning");
+  assert.equal(placementHint(s), "ar.scanning");
+  assert.equal(canCapture(s, 1000), false);
 });
 
 test("без обнаруженной вертикальной плоскости размещение невозможно", () => {
   const s = run([frame(0, { hasVerticalPlane: false }), frame(1000, { hasVerticalPlane: false })]);
-  assert.equal(s.status, "searching");
+  assert.equal(s.status, "scanning");
+  assert.equal(canCapture(s, 1000), false);
 });
 
 test("короткий пропуск hit-test не сбрасывает стену, долгий — сбрасывает", () => {
@@ -75,7 +78,7 @@ test("короткий пропуск hit-test не сбрасывает сте�
   const gap = nextPlacement(ready, frame(600, { hits: [] }));
   assert.equal(gap.status, "ready");
   // но для съёмки нужен свежий hit-test
-  assert.equal(canCapture(gap, 900), false);
+  assert.equal(canCapture(gap, 610), false);
   const gone = nextPlacement(gap, frame(500 + PLACEMENT_RULES.hitGraceMs + 50, { hits: [] }));
   assert.equal(gone.status, "searching");
 });
@@ -91,7 +94,7 @@ test("выбирается ближайшая стена", () => {
   assert.ok(Math.abs((s.distance ?? 0) - 0.7) < 1e-9);
 });
 
-// ───── Ориентация, неподвижный телефон, промахи, закрепление ─────
+// ───── Ориентация стены, промахи, подтверждение ─────
 
 const RAD = Math.PI / 180;
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -116,7 +119,7 @@ const arcoreRotation = (normal: Vec3, ray: Vec3): Vec3 => {
   return viroEuler(X, normal, Z);
 };
 
-test("листовка стоит вертикально при любом наклоне телефона и любом направлении стены", () => {
+test("направление стены определяется при любом наклоне телефона", () => {
   for (let wall = -180; wall < 180; wall += 15) {
     const normal: Vec3 = [Math.sin(wall * RAD), 0, Math.cos(wall * RAD)];
     for (const side of [-35, -5, 3, 20]) {
@@ -133,7 +136,7 @@ test("листовка стоит вертикально при любом на�
   }
 });
 
-test("лицевая сторона всегда смотрит на камеру, даже если нормаль направлена в стену", () => {
+test("направление всегда считается от стены к камере, даже если нормаль направлена в стену", () => {
   assert.ok(Math.abs(wallYaw([90, 0, 0], [0, 0, -0.6], cam) ?? 99) < 1e-6);
   assert.ok(Math.abs(wallYaw([-90, 0, 0], [0, 0, -0.6], cam) ?? 99) < 1e-6);
 });
@@ -141,31 +144,28 @@ test("лицевая сторона всегда смотрит на камер�
 test("пол, потолок и наклонная поверхность не считаются стеной", () => {
   for (const rotation of [[0, 0, 0], [180, 0, 0], [60, 0, 0]] as Vec3[]) {
     const hits = [{ type: "ExistingPlaneUsingExtent", transform: { position: [0, 0, -0.5] as Vec3, rotation } }];
-    assert.equal(run([frame(0, { hits }), frame(1000, { hits })]).status, "searching");
+    assert.equal(run([frame(0, { hits }), frame(1000, { hits })]).status, "unsuitable");
   }
 });
 
 const aim = (x: number, z = 0.6, y = 0) => [{ type: "ExistingPlaneUsingExtent", transform: { position: [x, y, -z] as Vec3, rotation: [90, 0, 0] as Vec3 } }];
 const locked = () => run([frame(0), frame(200), frame(400)]);
 
-test("после подтверждения листовка закреплена: дрожание прицела её не двигает", () => {
-  const ready = locked();
-  assert.equal(ready.status, "ready");
-  assert.equal(ready.locked, true);
-  let s = ready;
-  for (let i = 1; i <= 30; i++) s = nextPlacement(s, frame(400 + i * 33, { hits: aim(i % 2 ? 0.04 : -0.04) }));
+test("после подтверждения дрожание прицела и плавное движение вдоль стены не гасят зелёную рамку", () => {
+  let s = locked();
   assert.equal(s.status, "ready");
-  assert.equal(s.pose, ready.pose);
+  for (let i = 1; i <= 30; i++) {
+    s = nextPlacement(s, frame(400 + i * 33, { hits: aim(i * 0.02 + (i % 2 ? 0.04 : -0.04)) }));
+    assert.equal(s.status, "ready");
+  }
+  assert.equal(canCapture(s, 400 + 30 * 33), true);
 });
 
-test("камеру отвели — листовка переносится и требует нового подтверждения", () => {
-  let s = nextPlacement(locked(), frame(433, { hits: aim(0.3) }));
+test("другая стена требует нового подтверждения", () => {
+  const side = [{ type: "ExistingPlaneUsingExtent", transform: { position: [0.1, 0, -0.5] as Vec3, rotation: viroEuler([0, 0, 1], [-1, 0, 0], [0, -1, 0]) } }];
+  const s = nextPlacement(locked(), frame(433, { hits: side }));
   assert.equal(s.status, "confirming");
-  assert.equal(s.locked, false);
   assert.equal(canCapture(s, 433), false);
-  for (let t = 466; t <= 900; t += 33) s = nextPlacement(s, frame(t, { hits: aim(0.3) }));
-  assert.equal(s.status, "ready");
-  assert.ok(Math.abs((s.pose?.position[0] ?? 0) - 0.3) < 0.01);
 });
 
 test("пока камера ведётся вдоль стены, размещение не подтверждается", () => {
@@ -174,61 +174,41 @@ test("пока камера ведётся вдоль стены, размеще
   assert.equal(s.status, "confirming");
 });
 
-test("промахи не убирают закреплённую листовку, но съёмку запрещают; возврат прицела подтверждает то же место", () => {
-  const ready = locked();
-  let s = ready;
+test("промахи запрещают съёмку, возврат прицела требует нового подтверждения", () => {
+  let s = locked();
   for (let t = 500; t <= 2400; t += 100) s = nextPlacement(s, frame(t, { hits: [] }));
   assert.equal(s.status, "searching");
-  assert.equal(s.pose, ready.pose);
+  assert.equal(s.distance, null);
+  assert.equal(placementHint(s), "ar.noWall");
   assert.equal(canCapture(s, 2400), false);
-  const back = run([frame(2500), frame(2950)], s);
-  assert.equal(back.status, "ready");
-  assert.equal(back.pose, ready.pose);
-  for (let t = 2500; t <= 2500 + PLACEMENT_RULES.keepLockedPoseMs; t += 100) s = nextPlacement(s, frame(t, { hits: [] }));
-  assert.equal(s.pose, null);
-  assert.equal(s.locked, false);
+  s = nextPlacement(s, frame(2500));
+  assert.equal(s.status, "confirming");
+  assert.equal(run([frame(2950)], s).status, "ready");
 });
 
-test("один промах после долгой тишины Viro не убирает листовку", () => {
-  const s = nextPlacement(locked(), frame(60_000, { hits: [] }));
-  assert.ok(s.pose);
-  assert.equal(canCapture(s, 60_000), false);
+test("один промах после долгой тишины сразу гасит зелёную рамку", () => {
+  const s = nextPlacement(locked(), frame(60_000, { hits: null, cameraPosition: null }));
+  assert.equal(s.status, "searching");
 });
 
-test("закреплённая листовка не обходит предел 1 метр", () => {
-  const ready = locked();
-  const back: Vec3 = [0, 0, 0.45];
-  const far = nextPlacement(ready, frame(500, { cameraPosition: back }));
+test("подтверждение не обходит предел 1 метр", () => {
+  const far = nextPlacement(locked(), frame(433, { hits: wallAt(1.001) }));
   assert.equal(far.status, "tooFar");
-  assert.equal(far.pose, ready.pose);
-  assert.equal(canCapture(far, 500), false);
-  // прицел ближе метра, а сама листовка дальше — тоже нельзя
-  const side = nextPlacement(run([frame(0, { hits: aim(0, 0.99) }), frame(400, { hits: aim(0, 0.99) })]), frame(433, { cameraPosition: [0.14, 0, 0], hits: aim(0.14, 0.99) }));
-  assert.equal(side.locked, true);
-  assert.ok((side.distance ?? 0) >= 0.99);
-  const over = nextPlacement(side, frame(466, { cameraPosition: [0.2, 0, 0], hits: aim(0.14, 0.99) }));
-  assert.equal(over.status, "tooFar");
+  assert.equal(canCapture(far, 433), false);
+  // возврат в пределы метра — только через новое подтверждение
+  assert.equal(nextPlacement(far, frame(466, { hits: wallAt(0.99) })).status, "confirming");
 });
 
-test("уточнение глубины стены сдвигает закреплённую листовку к стене", () => {
-  let s = locked();
-  for (let t = 433; t <= 1400; t += 33) s = nextPlacement(s, frame(t, { hits: aim(0, 0.65) }));
-  assert.equal(s.locked, true);
-  assert.ok(Math.abs((s.pose?.position[2] ?? 0) + 0.65) <= PLACEMENT_RULES.depthTolerance + 1e-9);
-});
-
-test("поворот сглаживается коротким путём через ±180°", () => {
-  const at = (yaw: number, now: number): FrameInput => {
-    const n: Vec3 = [Math.sin(yaw * RAD), 0, Math.cos(yaw * RAD)];
-    const ray = n.map((v) => -v) as Vec3;
-    return frame(now, { hits: [{ type: "ExistingPlaneUsingExtent", transform: { position: ray.map((v) => v * 0.6) as Vec3, rotation: arcoreRotation(n, unit([ray[0], 0.05, ray[2]])) } }] });
-  };
-  const s = run([at(179, 0), at(-179, 33)]);
-  assert.ok(Math.abs(Math.abs(s.pose?.rotation[1] ?? 0) - 180) <= 1.01);
+test("слишком близко — отдельная причина", () => {
+  const s = run([frame(0, { hits: wallAt(0.1) }), frame(1000, { hits: wallAt(0.1) })]);
+  assert.equal(s.status, "tooClose");
+  assert.equal(placementHint(s), "ar.tooClose");
 });
 
 test("подсказка называет причину плохого трекинга", () => {
   const lost = nextPlacement(locked(), frame(500, { trackingNormal: false, trackingIssue: "light" }));
   assert.equal(placementHint(lost), "ar.dark");
   assert.equal(nextPlacement(lost, frame(533)).trackingIssue, null);
+  // причина известна уже при запуске, до первого нормального трекинга
+  assert.equal(placementHint(nextPlacement(initialPlacement, frame(0, { trackingNormal: false, trackingIssue: "motion" }))), "ar.fast");
 });

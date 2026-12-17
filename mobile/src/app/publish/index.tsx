@@ -15,12 +15,11 @@ import { toUploadJpeg } from "@/lib/image";
 import { fonts, radius, themed, useTheme } from "@/theme";
 import type { AdType } from "@/types/domain";
 
-const TYPES: { type: AdType; icon: "document-text-outline" | "image-outline" | "color-palette-outline"; hint: MessageKey }[] = [
+const TYPES: { type: AdType; icon: "document-text-outline" | "image-outline"; hint: MessageKey }[] = [
   { type: "virtual_paper", icon: "document-text-outline", hint: "adType.virtual_paperHint" },
   { type: "photo", icon: "image-outline", hint: "adType.photoHint" },
-  { type: "graffiti", icon: "color-palette-outline", hint: "adType.graffitiHint" },
 ];
-const NEEDS_IMAGE: AdType[] = ["photo", "graffiti"];
+const NEEDS_IMAGE: AdType[] = ["photo"];
 const DURATIONS = [7, 14, 30];
 
 /** Шаг 1: данные объявления. Сессия публикации открывается здесь — изображение объявления загружается в неё. */

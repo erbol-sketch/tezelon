@@ -65,6 +65,7 @@ export default function ArPlacementScreen() {
   // после перезапуска камеры данные прошлой сессии не используются.
   const [tagged, setTagged] = useState<{ bridge: WallSceneBridge | null; s: PlacementState }>({ bridge: null, s: initialPlacement });
   const [shot, setShot] = useState<{ bridge: WallSceneBridge; take: TakeScreenshot } | null>(null);
+  const [verifier, setVerifier] = useState<{ bridge: WallSceneBridge; verify: () => Promise<PlacementState> } | null>(null);
   const [busy, setBusy] = useState<null | "capture" | "upload" | "create">(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -111,6 +112,7 @@ export default function ArPlacementScreen() {
       contentUri: draft?.contentUri,
       onPlacement: (s) => setTagged({ bridge: b, s }),
       onScreenshotReady: (take) => setShot({ bridge: b, take }),
+      onVerifyReady: (verify) => setVerifier({ bridge: b, verify }),
     };
     return b;
     // runId пересоздаёт bridge при каждом запуске AR-сессии
@@ -125,23 +127,26 @@ export default function ArPlacementScreen() {
     setSessionError("ar.cameraFailed");
   };
 
-  const gpsFix = gps.currentFix();
-  const gpsOk = !!gpsFix && !gpsFix.mocked;
-  const captureEnabled = arRunning && placement.status === "ready" && gpsOk && !busy && !!session && !!draft;
+  const gpsOk = gps.status === "ready" && !gps.fix?.mocked;
+  // Единое условие для рамки в сцене, подсказки и кнопки: зелёный цвет означает, что снять можно прямо сейчас
+  const ok = arRunning && placement.status === "ready" && gpsOk;
+  const captureEnabled = ok && !busy && !!session && !!draft;
 
   const capture = async () => {
-    // Повторная проверка в момент нажатия: только по свежему состоянию AR и GPS
-    const fix = gps.currentFix();
-    const shotFn = shot;
-    if (captureEnabled && !canCapture(placement, Date.now())) return setError(t("ar.aimFlyer"));
-    if (!arRunning || tagged.bridge !== bridge || !canCapture(tagged.s, Date.now()) || !fix || fix.mocked || !shotFn || shotFn.bridge !== bridge || !session || !draft) return;
+    if (!captureEnabled || shot?.bridge !== bridge || verifier?.bridge !== bridge) return;
     setError(null);
     setBusy("capture");
     try {
+      // Повторная проверка в момент нажатия: новый hit-test и самые свежие координаты, а не то, что было на экране
+      const checked = await verifier.verify();
+      if (!canCapture(checked, Date.now())) return setError(t("ar.aimFlyer"));
+      const fix = gps.currentFix();
+      if (!fix || fix.mocked) return setError(t("ar.waitGps"));
+
       const capturedAt = new Date().toISOString();
-      const shot = await shotFn.take(`tezelon_${Date.now()}`, false);
-      if (!shot?.success || !shot.url) throw new Error("screenshot");
-      const jpeg = await toUploadJpeg(shot.url, 2048);
+      const photo = await shot.take(`tezelon_${Date.now()}`, false);
+      if (!photo?.success || !photo.url) throw new Error("screenshot");
+      const jpeg = await toUploadJpeg(photo.url, 2048);
 
       setBusy("upload");
       await uploadCapture(session._id, jpeg, { capturedAt, latitude: fix.latitude, longitude: fix.longitude, accuracy: fix.accuracy });
@@ -207,14 +212,15 @@ export default function ArPlacementScreen() {
     );
   }
 
-  const ok = placement.status === "ready";
-  const hint = t(sessionError ?? placementHint(placement));
+  const hint = t(sessionError ?? (placement.status === "ready" && !gpsOk ? "ar.waitGps" : placementHint(placement)));
+  const accuracy = gps.fix && Number.isFinite(gps.fix.accuracy) ? Math.round(gps.fix.accuracy) : null;
   const gpsText =
-    gps.status === "ready" && gpsFix?.mocked
-      ? t("gps.mocked")
-      : gps.status === "ready"
-        ? t("gps.ready", { n: Math.round(gps.fix?.accuracy ?? 0) })
-        : t(`gps.${gps.status}`, { max: MAX_GPS_ACCURACY_METERS, now: Math.round(gps.fix?.accuracy ?? 0) });
+    gps.status === "ready"
+      ? t(gps.fix?.mocked ? "gps.mocked" : "gps.ready", { n: accuracy ?? 0 })
+      : gps.status === "weak" && accuracy === null
+        ? t("gps.searching")
+        : t(`gps.${gps.status}`, { max: MAX_GPS_ACCURACY_METERS, now: accuracy ?? 0 });
+  const openSettings = gps.status === "limited" || (gps.status === "denied" && !gps.canAskAgain);
 
   return (
     <View style={[styles.fill, { backgroundColor: "#000" }]}>
@@ -224,7 +230,7 @@ export default function ArPlacementScreen() {
           style={styles.fill}
           autofocus
           initialScene={{ scene: WallScene as unknown as () => React.JSX.Element }}
-          viroAppProps={{ bridge }}
+          viroAppProps={{ bridge, allowed: gpsOk }}
           onARSessionError={onSessionError}
         />
       ) : (
@@ -249,9 +255,9 @@ export default function ArPlacementScreen() {
         <View style={styles.gps}>
           <Ionicons name={gpsOk ? "location" : "location-outline"} size={16} color={gpsOk ? colors.arOk : "#fbbf24"} />
           <T style={styles.gpsText}>{gpsText}</T>
-          {(gps.status === "denied" || gps.status === "disabled") && (
-            <Pressable onPress={() => (gps.status === "denied" && !gps.canAskAgain ? Linking.openSettings() : gps.retry())} hitSlop={8}>
-              <T style={[styles.gpsText, { color: "#86efac", fontFamily: fonts.bold }]}>{gps.status === "denied" && !gps.canAskAgain ? t("settings.title") : t("common.retry")}</T>
+          {(gps.status === "denied" || gps.status === "limited" || gps.status === "disabled" || gps.status === "error") && (
+            <Pressable accessibilityRole="button" onPress={() => void (openSettings ? Linking.openSettings() : gps.retry())} hitSlop={8}>
+              <T style={[styles.gpsText, { color: "#86efac", fontFamily: fonts.bold }]}>{t(openSettings ? "settings.title" : "common.retry")}</T>
             </Pressable>
           )}
         </View>

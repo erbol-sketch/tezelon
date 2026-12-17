@@ -29,7 +29,7 @@ const STEPS: Array<{ id: Step; label: MessageKey }> = [
   { id: "placement", label: "publish.stepPlacement" },
   { id: "done", label: "publish.stepModeration" },
 ];
-const NEEDS_IMAGE: AdType[] = ["photo", "graffiti"];
+const NEEDS_IMAGE: AdType[] = ["photo"];
 const MAX_UPLOAD = 5 * 1024 * 1024;
 const FIELD = "h-11 w-full rounded-control border border-ink-200 bg-surface px-3 text-sm focus:border-brand-500 focus:outline-none";
 
@@ -364,7 +364,7 @@ function DetailsStep({
       <form onSubmit={onSubmit} className="mt-4 space-y-4">
         <fieldset>
           <legend className="text-sm font-semibold">{t("ad.format")}</legend>
-          <div className="mt-1 grid grid-cols-3 gap-2">
+          <div className="mt-1 grid grid-cols-2 gap-2">
             {AD_TYPES.map((v) => (
               <label key={v} className={cn("cursor-pointer rounded-control border px-3 py-2 text-center text-sm font-semibold", type === v ? "border-brand-600 bg-brand-50 text-brand-700" : "border-ink-200")}>
                 <input type="radio" name="type" value={v} checked={type === v} onChange={() => setType(v)} className="sr-only" />

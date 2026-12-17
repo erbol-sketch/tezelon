@@ -66,7 +66,8 @@ export function MapCanvas({ ref, initial, items, showsUserLocation, onBoundsChan
     >
       {items.map((l) => (
         <Marker
-          key={l.locationId}
+          // tracksViewChanges выключен ради скорости, поэтому при смене числа или цвета маркер создаётся заново
+          key={`${l.locationId}:${l.activeAdvertisementsCount}:${l.markerColor}`}
           coordinate={{ latitude: l.coordinates.coordinates[1], longitude: l.coordinates.coordinates[0] }}
           onPress={(e) => {
             e.stopPropagation();

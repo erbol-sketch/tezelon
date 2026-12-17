@@ -1,4 +1,5 @@
 import {
+  ViroARCamera,
   ViroARScene,
   ViroARTrackingReasonConstants,
   type ViroAnchor,
@@ -18,14 +19,17 @@ import { type HitResult, initialPlacement, nextPlacement, type PlacementState, t
 export const FLYER_WIDTH = 0.3;
 export const FLYER_HEIGHT = 0.42;
 const BORDER = 0.012;
+/** Листовка закреплена перед камерой на этом расстоянии, м: занимает около 40 % высоты экрана */
+const FLYER_DEPTH = 0.85;
 
 /** Viro молчит, пока камера почти неподвижна: после такой паузы запрашиваем hit-test сами */
 const SILENCE_MS = 80;
 const POLL_TICK_MS = 60;
 /** Ответ на запрос мог не прийти (сцена пересоздаётся) — через это время пробуем снова */
 const POLL_TIMEOUT_MS = 1000;
-/** Листовку двигаем до ~30 раз в секунду, интерфейс поверх камеры обновляем ~10 раз */
-const SCENE_MS = 33;
+/** Если данных hit-test нет дольше этого, прежний результат больше не считается действительным */
+const STALE_MS = 1200;
+/** Интерфейс поверх камеры обновляем ~10 раз в секунду */
 const UI_MS = 100;
 
 const ISSUES: Partial<Record<ViroTrackingReason, TrackingIssue>> = {
@@ -37,13 +41,15 @@ const ISSUES: Partial<Record<ViroTrackingReason, TrackingIssue>> = {
 export type TakeScreenshot = (fileName: string, saveToCameraRoll: boolean) => Promise<{ success: boolean; url?: string; errorCode?: number }>;
 
 export interface WallSceneBridge {
-  /** Изображение объявления (фото / граффити), file:// */
+  /** Изображение объявления (формат «Фото»), file:// */
   contentUri?: string;
   title: string;
   /** Обновления состояния размещения для интерфейса поверх камеры (≈10 раз в секунду) */
   onPlacement: (s: PlacementState) => void;
   /** Доступ к снимку AR-вида (камера + листовка) */
   onScreenshotReady: (take: TakeScreenshot) => void;
+  /** Доступ к повторной проверке: выполняет новый hit-test и возвращает состояние после него */
+  onVerifyReady: (verify: () => Promise<PlacementState>) => void;
 }
 
 ViroMaterials.createMaterials({
@@ -53,22 +59,22 @@ ViroMaterials.createMaterials({
 });
 
 interface SceneProps {
-  arSceneNavigator: { viroAppProps: { bridge: WallSceneBridge }; takeScreenshot: TakeScreenshot };
+  arSceneNavigator: { viroAppProps: { bridge: WallSceneBridge; allowed: boolean }; takeScreenshot: TakeScreenshot };
 }
 
 /**
  * AR-сцена: только вертикальные плоскости, hit-test из центра камеры.
- * Листовка ставится на найденную стену вертикально и после подтверждения закрепляется (см. placement.ts).
+ * Листовка прикреплена к камере, поэтому всегда стоит в центре экрана и попадает в снимок; hit-test определяет
+ * только цвет рамки. allowed — остальные условия размещения (GPS): без них рамка остаётся красной.
  */
 export function WallScene(props: SceneProps) {
   const nav = props.arSceneNavigator;
-  const bridge = nav.viroAppProps.bridge;
-  const [placement, setPlacement] = useState<PlacementState>(initialPlacement);
+  const { bridge, allowed } = nav.viroAppProps;
+  const [ready, setReady] = useState(false);
   const state = useRef<PlacementState>(initialPlacement);
   const tracking = useRef(false);
   const verticalAnchors = useRef(new Set<string>());
   const lastEmit = useRef(0);
-  const lastDraw = useRef(0);
   const scene = useRef<ViroARScene>(null);
   const lastHitTest = useRef(0);
 
@@ -88,11 +94,8 @@ export function WallScene(props: SceneProps) {
     state.current = next;
     const now = Date.now();
     const changed = force || next.status !== prevStatus;
-    // Hit-test может приходить каждый кадр — ограничиваем частоту обновлений React
-    if (changed || now - lastDraw.current >= SCENE_MS) {
-      lastDraw.current = now;
-      setPlacement(next);
-    }
+    if (changed) setReady(next.status === "ready");
+    // Hit-test может приходить каждый кадр — ограничиваем частоту обновлений интерфейса
     if (changed || now - lastEmit.current >= UI_MS) {
       lastEmit.current = now;
       bridge.onPlacement(next);
@@ -136,11 +139,33 @@ export function WallScene(props: SceneProps) {
     applyHits(camera.position as Vec3, (hits ?? []) as HitResult[], true);
   });
 
+  const verify = useEffectEvent(async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, POLL_TIMEOUT_MS);
+    });
+    // Без ответа прежнее попадание устареет, и canCapture съёмку не разрешит
+    await Promise.race([poll(() => true).catch(() => undefined), timeout]);
+    clearTimeout(timer);
+    return state.current;
+  });
+
+  useEffect(() => {
+    bridge.onVerifyReady(() => verify());
+  }, [bridge]);
+
+  const expire = useEffectEvent(() => {
+    if (tracking.current && state.current.distance !== null) {
+      push(nextPlacement(state.current, { now: Date.now(), trackingNormal: true, hasVerticalPlane: false, cameraPosition: null, hits: null }));
+    }
+  });
+
   useEffect(() => {
     let active = true;
     let busySince: number | null = null;
     const timer = setInterval(() => {
       const now = Date.now();
+      if (now - lastHitTest.current > STALE_MS) expire();
       if (now - lastHitTest.current < SILENCE_MS || (busySince !== null && now - busySince < POLL_TIMEOUT_MS)) return;
       busySince = now;
       // Ответ, пришедший после таймаута, не применяем: он уже не описывает текущий кадр
@@ -163,9 +188,7 @@ export function WallScene(props: SceneProps) {
     if (a?.anchorId) verticalAnchors.current.delete(a.anchorId);
   };
 
-  const ok = placement.status === "ready";
-  const outline = ok ? "tezOk" : "tezBad";
-  const pose = placement.pose;
+  const outline = ready && allowed ? "tezOk" : "tezBad";
   const w = FLYER_WIDTH;
   const h = FLYER_HEIGHT;
 
@@ -179,29 +202,27 @@ export function WallScene(props: SceneProps) {
       onAnchorUpdated={onAnchor}
       onAnchorRemoved={onAnchorRemoved}
     >
-      {pose && (
-        <ViroNode position={pose.position} rotation={pose.rotation}>
-          {/* Лицевая сторона листовки — локальная ось +Z, верх — вертикаль мира (см. wallYaw) */}
-          <ViroNode position={[0, 0, 0.002]}>
-            <ViroQuad width={w} height={h} materials={[contentMaterial ?? "tezPaper"]} />
-            {!contentMaterial && (
-              <ViroText
-                text={bridge.title}
-                width={w - 0.04}
-                height={h - 0.08}
-                position={[0, 0, 0.002]}
-                textClipMode="ClipToBounds"
-                style={{ fontSize: 14, color: "#1b211f", textAlign: "center", textAlignVertical: "center" }}
-              />
-            )}
-            {/* Контур: четыре тонкие полосы чуть перед листовкой */}
-            <ViroQuad width={w + BORDER * 2} height={BORDER} position={[0, h / 2 + BORDER / 2, 0.003]} materials={[outline]} />
-            <ViroQuad width={w + BORDER * 2} height={BORDER} position={[0, -h / 2 - BORDER / 2, 0.003]} materials={[outline]} />
-            <ViroQuad width={BORDER} height={h} position={[-w / 2 - BORDER / 2, 0, 0.003]} materials={[outline]} />
-            <ViroQuad width={BORDER} height={h} position={[w / 2 + BORDER / 2, 0, 0.003]} materials={[outline]} />
-          </ViroNode>
+      {/* Дети ViroARCamera живут в координатах камеры: −Z — вперёд, центр экрана — [0, 0] */}
+      <ViroARCamera>
+        <ViroNode position={[0, 0, -FLYER_DEPTH]}>
+          <ViroQuad width={w} height={h} materials={[contentMaterial ?? "tezPaper"]} />
+          {!contentMaterial && (
+            <ViroText
+              text={bridge.title}
+              width={w - 0.04}
+              height={h - 0.08}
+              position={[0, 0, 0.002]}
+              textClipMode="ClipToBounds"
+              style={{ fontSize: 14, color: "#1b211f", textAlign: "center", textAlignVertical: "center" }}
+            />
+          )}
+          {/* Контур: четыре тонкие полосы чуть перед листовкой */}
+          <ViroQuad width={w + BORDER * 2} height={BORDER} position={[0, h / 2 + BORDER / 2, 0.003]} materials={[outline]} />
+          <ViroQuad width={w + BORDER * 2} height={BORDER} position={[0, -h / 2 - BORDER / 2, 0.003]} materials={[outline]} />
+          <ViroQuad width={BORDER} height={h} position={[-w / 2 - BORDER / 2, 0, 0.003]} materials={[outline]} />
+          <ViroQuad width={BORDER} height={h} position={[w / 2 + BORDER / 2, 0, 0.003]} materials={[outline]} />
         </ViroNode>
-      )}
+      </ViroARCamera>
     </ViroARScene>
   );
 }
