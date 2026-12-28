@@ -13,6 +13,8 @@ process.env.MAX_LOCATION_DISTANCE_METERS = '50';
 process.env.MAX_GPS_ACCURACY_METERS = '30';
 process.env.AD_REQUIRE_APPROVAL = 'true';
 process.env.JOBS_ENABLED = 'false';
+// Списание за размещение выключено для старых сценариев публикации; тесты кошелька включают его сами
+process.env.WALLET_CHARGE_ENABLED = 'false';
 
 // Cloudinary — внешний сервис; в тестах подменяем его, чтобы не загружать файлы
 vi.mock('../src/config/cloudinary.js', () => {

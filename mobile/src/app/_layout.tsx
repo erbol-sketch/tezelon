@@ -65,6 +65,14 @@ function App() {
             <Stack.Screen name="admin/locations" options={{ title: t("admin.locations") }} />
             <Stack.Screen name="admin/users" options={{ title: t("admin.users") }} />
             <Stack.Screen name="admin/broadcast" options={{ title: t("admin.broadcast") }} />
+            <Stack.Screen name="admin/finance" options={{ title: t("admin.finance") }} />
+            <Stack.Screen name="admin/transactions" options={{ title: t("admin.transactions") }} />
+            <Stack.Screen name="admin/user/[id]" options={{ title: t("admin.userTitle") }} />
+            <Stack.Screen name="wallet/index" options={{ title: t("wallet.title") }} />
+            <Stack.Screen name="wallet/history" options={{ title: t("wallet.history") }} />
+            <Stack.Screen name="wallet/tx/[id]" options={{ title: t("tx.details") }} />
+            {/* Поверх экрана, с которого открыто (в том числе поверх публикации): «Назад» возвращает туда же */}
+            <Stack.Screen name="wallet/top-up" options={{ title: t("topup.title"), presentation: "modal" }} />
             <Stack.Screen name="login" options={{ title: t("title.signIn"), presentation: "modal" }} />
             <Stack.Screen name="register" options={{ title: t("title.register"), presentation: "modal" }} />
             <Stack.Screen name="publish" options={{ headerShown: false, presentation: "fullScreenModal", gestureEnabled: false }} />

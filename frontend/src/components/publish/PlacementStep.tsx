@@ -5,9 +5,11 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Alert } from "@/components/ui/States";
+import { InsufficientFundsNotice } from "@/components/wallet/WalletParts";
 import { useI18n } from "@/i18n";
 import { ApiError } from "@/lib/api/client";
 import { errorMessage, isPublicationExpired, LocalizedError, type MessageKey, presenceReasons } from "@/i18n/shared";
+import { insufficientFunds } from "@/i18n/shared/wallet";
 import { CameraError, frameToJpeg, openRearCamera } from "@/lib/camera";
 import { cn } from "@/lib/cn";
 import { GROUP_MAX_GPS_ACCURACY_METERS } from "@/lib/config";
@@ -42,12 +44,15 @@ export function PlacementStep({
   onCreated,
   onBack,
   onRestart,
+  onVerified,
 }: {
   session: PublicationSession;
   draft: AdDraft;
   onCreated: (ad: Advertisement) => void;
   onBack: () => void;
   onRestart: () => void;
+  /** Снимок принят: после пополнения баланса повторяется только отправка, без нового кадра */
+  onVerified?: () => void;
 }) {
   const { t } = useI18n();
   const [error, setError] = useState<unknown>(null);
@@ -107,6 +112,7 @@ export function PlacementStep({
         });
         if (result.sessionStatus !== "verified") throw new LocalizedError("camera.notVerified");
         setVerified(true);
+        onVerified?.();
       }
       const ad = await createAdvertisement({
         publicationSessionId: session._id,
@@ -124,6 +130,7 @@ export function PlacementStep({
   };
 
   const reasons = presenceReasons(error, t);
+  const funds = insufficientFunds(error);
   const code = error instanceof ApiError ? error.code : undefined;
   const expired = isPublicationExpired(error);
   const canRestart = expired || code === "GROUP_FULL" || code === "LOCATION_UNAVAILABLE";
@@ -164,7 +171,8 @@ export function PlacementStep({
       )}
 
       <div className="mt-4 space-y-3">
-        {error != null && (
+        {funds && <InsufficientFundsNotice info={funds} from="/publish" />}
+        {error != null && !funds && (
           <Alert>
             {errorMessage(error, t)}
             {reasons.length > 0 && <span className="mt-1 block">{reasons.join(" ")}</span>}

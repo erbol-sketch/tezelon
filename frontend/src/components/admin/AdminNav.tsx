@@ -14,6 +14,8 @@ const ITEMS: { href: string; label: MessageKey }[] = [
   { href: "/admin/locations", label: "admin.locations" },
   { href: "/admin/users", label: "admin.users" },
   { href: "/admin/notifications", label: "admin.broadcast" },
+  { href: "/admin/finance", label: "admin.finance" },
+  { href: "/admin/transactions", label: "admin.transactions" },
 ];
 
 function AdminNavView({ pathname }: { pathname: string | null }) {

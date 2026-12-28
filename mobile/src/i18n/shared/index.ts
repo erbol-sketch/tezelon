@@ -3,6 +3,7 @@
  * Исходник — mobile/src/i18n/shared, копия — frontend/src/i18n/shared (scripts/i18n-sync.mjs): правьте только исходник.
  */
 import { type MessageKey, messages } from "./messages";
+import type { TopUpStatus, TxStatus, TxType } from "./wallet";
 
 export type { MessageKey };
 
@@ -24,6 +25,17 @@ export const DEFAULT_THEME: ThemeChoice = "system";
 export const THEME_STORAGE_KEY = "tezelon-theme";
 export const isThemeChoice = (v: unknown): v is ThemeChoice => (THEMES as readonly unknown[]).includes(v);
 export const THEME_LABEL = { light: "settings.themeLight", dark: "settings.themeDark", system: "settings.themeSystem" } as const satisfies Record<ThemeChoice, MessageKey>;
+
+/** Подписи операций и пополнений кошелька (значения backend). */
+export const TX_TYPE_LABEL = { topup: "tx.type.topup", charge: "tx.type.charge", refund: "tx.type.refund", adjustment: "tx.type.adjustment" } as const satisfies Record<TxType, MessageKey>;
+export const TX_STATUS_LABEL = { completed: "tx.status.completed", failed: "tx.status.failed" } as const satisfies Record<TxStatus, MessageKey>;
+export const TOPUP_STATUS_LABEL = {
+  pending: "topup.status.pending",
+  paid: "topup.status.paid",
+  failed: "topup.status.failed",
+  cancelled: "topup.status.cancelled",
+  expired: "topup.status.expired",
+} as const satisfies Record<TopUpStatus, MessageKey>;
 
 // ───────────── Перевод ─────────────
 
@@ -142,6 +154,13 @@ const CODE: Record<string, MessageKey> = {
   SELF_MODERATION_FORBIDDEN: "error.selfModeration",
   IDEMPOTENCY_KEY_REUSED: "error.keyReused",
   PRESENCE_VERIFICATION_FAILED: "error.presence",
+  INSUFFICIENT_FUNDS: "error.insufficientFunds",
+  PROVIDER_UNAVAILABLE: "error.providerUnavailable",
+  ALREADY_REFUNDED: "error.alreadyRefunded",
+  REFUND_NOT_ALLOWED: "error.refundNotAllowed",
+  TOPUP_NOT_PENDING: "error.topUpClosed",
+  TEST_TOPUP_DISABLED: "error.testTopUpOff",
+  WALLET_LIMIT: "error.walletLimit",
   UNKNOWN: "error.loadTitle",
 };
 

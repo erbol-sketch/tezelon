@@ -6,12 +6,14 @@ import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, View } fro
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createAdvertisement, uploadCapture } from "@/api/services";
 import { Button, EmptyState, T } from "@/components/ui";
+import { InsufficientFundsCard } from "@/components/wallet";
 import { AimGhost } from "@/features/ar/AimGhost";
 import { canCapture, initialPlacement, type PlacementState, placementHint } from "@/features/ar/placement";
 import { type TakeScreenshot, WallScene, type WallSceneBridge } from "@/features/ar/WallScene";
 import { usePublish } from "@/features/publish/PublishContext";
 import { useGps } from "@/hooks/useGps";
 import { errorMessage, type MessageKey, useI18n } from "@/i18n";
+import { type InsufficientFunds, insufficientFunds } from "@/i18n/shared/wallet";
 import { MAX_GPS_ACCURACY_METERS, WEB_URL } from "@/lib/config";
 import { toUploadJpeg } from "@/lib/image";
 import { fonts, radius, useTheme } from "@/theme";
@@ -70,6 +72,8 @@ export default function ArPlacementScreen() {
   const [onWall, setOnWall] = useState<{ bridge: WallSceneBridge | null; v: boolean }>({ bridge: null, v: false });
   const [busy, setBusy] = useState<null | "capture" | "upload" | "create">(null);
   const [error, setError] = useState<string | null>(null);
+  // Снимок уже проверен, но на балансе не хватило денег: после пополнения публикуем без повторной съёмки
+  const [unpaid, setUnpaid] = useState<InsufficientFunds | null>(null);
 
   const arRunning = support === "supported" && camera === "granted" && focused && appActive && !sessionError;
   const gps = useGps(focused && appActive);
@@ -138,6 +142,29 @@ export default function ArPlacementScreen() {
   const appProps = useMemo(() => ({ bridge, allowed: gpsOk }), [bridge, gpsOk]);
   const captureEnabled = ok && !busy && !!session && !!draft;
 
+  /** Создание объявления; стоимость списывает backend. Нехватка средств — не ошибка съёмки. */
+  const publishNow = async () => {
+    if (!session || !draft) return;
+    setBusy("create");
+    try {
+      const ad = await createAdvertisement({
+        publicationSessionId: session._id,
+        title: draft.title,
+        description: draft.description || undefined,
+        categoryId: draft.categoryId,
+        type: draft.type,
+        durationDays: draft.durationDays,
+      });
+      setUnpaid(null);
+      setCreated(ad);
+      router.replace("/publish/done");
+    } catch (e) {
+      const lack = insufficientFunds(e);
+      if (!lack) throw e;
+      setUnpaid(lack);
+    }
+  };
+
   const capture = async () => {
     if (!captureEnabled || shot?.bridge !== bridge || verifier?.bridge !== bridge) return;
     setError(null);
@@ -157,19 +184,22 @@ export default function ArPlacementScreen() {
       setBusy("upload");
       await uploadCapture(session._id, jpeg, { capturedAt, latitude: fix.latitude, longitude: fix.longitude, accuracy: fix.accuracy });
 
-      setBusy("create");
-      const ad = await createAdvertisement({
-        publicationSessionId: session._id,
-        title: draft.title,
-        description: draft.description || undefined,
-        categoryId: draft.categoryId,
-        type: draft.type,
-        durationDays: draft.durationDays,
-      });
-      setCreated(ad);
-      router.replace("/publish/done");
+      await publishNow();
     } catch (e) {
       setError(e instanceof Error && e.message === "screenshot" ? t("ar.shotFailed") : errorMessage(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const retryPublish = async () => {
+    if (busy) return;
+    setError(null);
+    try {
+      await publishNow();
+    } catch (e) {
+      setUnpaid(null);
+      setError(errorMessage(e, t));
     } finally {
       setBusy(null);
     }
@@ -282,7 +312,9 @@ export default function ArPlacementScreen() {
             <T style={{ color: "#fff" }}>{error}</T>
           </View>
         )}
-        {sessionError ? (
+        {unpaid ? (
+          <InsufficientFundsCard info={unpaid} onRetry={retryPublish} retrying={busy === "create"} />
+        ) : sessionError ? (
           <Button
             title={t("ar.restartCamera")}
             onPress={() => {

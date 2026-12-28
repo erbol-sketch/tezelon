@@ -16,6 +16,8 @@ const SECTIONS: { href: Href; icon: IconName; title: MessageKey; hint: MessageKe
   { href: "/admin/locations", icon: "location-outline", title: "admin.locations", hint: "admin.locationsHint" },
   { href: "/admin/users", icon: "people-outline", title: "admin.users", hint: "admin.usersHint" },
   { href: "/admin/broadcast", icon: "megaphone-outline", title: "admin.broadcast", hint: "admin.broadcastHint" },
+  { href: "/admin/finance", icon: "stats-chart-outline", title: "admin.finance", hint: "admin.financeHint" },
+  { href: "/admin/transactions", icon: "receipt-outline", title: "admin.transactions", hint: "admin.transactionsHint" },
 ];
 
 function Overview() {

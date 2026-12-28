@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -177,6 +178,9 @@ function UserRow({ user: u, isMe, onDone }: { user: AdminUser; isMe: boolean; on
           </p>
           {u.isBlocked && u.blockedReason && <p className="mt-0.5 text-xs text-danger-600">{t("myAds.reason", { reason: u.blockedReason })}</p>}
         </div>
+        <Link href={`/admin/users/${u._id}`} className="inline-flex h-9 items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-brand-700 hover:bg-ink-100">
+          <Icon name="wallet" size={16} /> {t("wallet.title")}
+        </Link>
         {canToggle && !confirming && (
           <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
             {blocking ? t("users.block") : t("users.unblock")}

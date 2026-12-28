@@ -11,6 +11,7 @@ import publicationRoutes from './publication.routes.js';
 import reportRoutes from './report.routes.js';
 import uploadRoutes from './upload.routes.js';
 import userRoutes from './user.routes.js';
+import walletRoutes from './wallet.routes.js';
 
 const router = Router();
 
@@ -33,6 +34,7 @@ router.use('/map', mapRoutes);
 router.use('/categories', categoryRoutes);
 router.use('/reports', reportRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/wallet', walletRoutes);
 router.use('/admin', adminRoutes);
 
 export default router;

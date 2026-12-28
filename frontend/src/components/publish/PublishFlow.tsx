@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Alert, ErrorState } from "@/components/ui/States";
+import { BalancePill, InsufficientFundsNotice, useWallet } from "@/components/wallet/WalletParts";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useAuth } from "@/hooks/useAuth";
 import { useI18n } from "@/i18n";
@@ -19,10 +20,12 @@ import { getPosition } from "@/lib/geolocation";
 import { getCategories } from "@/services/categories.service";
 import { getLocation, listNearbyGroups } from "@/services/locations.service";
 import { cancelPublication, startPublication, uploadContent } from "@/services/publication.service";
+import { getWallet } from "@/services/wallet.service";
 import type { AdType, Advertisement, Location, PublicationSession } from "@/types/domain";
 import { PlacementStep, type AdDraft } from "./PlacementStep";
+import { type DraftFields, type PublishPlace, type PublishStep, readPublishMemory, rememberDraftFields, writePublishMemory } from "./publishMemory";
 
-type Step = "place" | "details" | "placement" | "done";
+type Step = PublishStep;
 const STEPS: Array<{ id: Step; label: MessageKey }> = [
   { id: "place", label: "ad.place" },
   { id: "details", label: "title.ad" },
@@ -34,7 +37,7 @@ const MAX_UPLOAD = 5 * 1024 * 1024;
 const FIELD = "h-11 w-full rounded-control border border-ink-200 bg-surface px-3 text-sm focus:border-brand-500 focus:outline-none";
 
 /** Куда публикуем: группа (по местоположению, без locationId) или одобренная поверхность (старый сценарий). */
-type Place = { kind: "group"; title: MessageKey } | { kind: "surface"; location: Location };
+type Place = PublishPlace;
 
 const noSubscription = () => () => {};
 const occupied = (g: Location) => g.occupiedSlots ?? g.activeAdvertisementsCount ?? 0;
@@ -54,11 +57,19 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
   const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
   const auth = useAuth();
   const status = hydrated ? auth.status : "anonymous";
-  const [step, setStep] = useState<Step>("place");
-  const [place, setPlace] = useState<Place | null>(null);
-  const [session, setSession] = useState<PublicationSession | null>(null);
-  const [draft, setDraft] = useState<AdDraft | null>(null);
-  const [created, setCreated] = useState<Advertisement | null>(null);
+  const userId = auth.user?._id;
+  // Возврат со страницы пополнения: тот же шаг и те же данные (память вкладки, только для этого пользователя)
+  const [saved] = useState(() => readPublishMemory(userId));
+  const [step, setStep] = useState<Step>(saved?.step ?? "place");
+  const [place, setPlace] = useState<Place | null>(saved?.place ?? null);
+  const [session, setSession] = useState<PublicationSession | null>(saved?.session ?? null);
+  const [draft, setDraft] = useState<AdDraft | null>(saved?.draft ?? null);
+  const [created, setCreated] = useState<Advertisement | null>(saved?.created ?? null);
+  const wallet = useWallet();
+  useEffect(() => {
+    if (!userId) return;
+    writePublishMemory(step === "done" || step === "place" ? null : { userId, step, place, session, draft, created });
+  }, [userId, step, place, session, draft, created]);
 
   if (status === "loading") return <div className="h-64 animate-pulse rounded-card bg-ink-100" aria-busy="true" />;
   if (status === "anonymous") {
@@ -72,6 +83,7 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
   }
 
   const restart = () => {
+    writePublishMemory(null);
     setStep("place");
     setPlace(null);
     setSession(null);
@@ -85,6 +97,9 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
 
   return (
     <div className="space-y-5">
+      <div className="flex justify-end">
+        <BalancePill balance={wallet.data?.balance} from="/publish" />
+      </div>
       <ol className="grid grid-cols-4 gap-2" aria-label={t("publish.stepsLabel")}>
         {STEPS.map((s, i) => {
           const current = STEPS.findIndex((x) => x.id === step);
@@ -112,6 +127,8 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
           place={place}
           session={session}
           initial={draft}
+          fields={draft ? undefined : readPublishMemory(userId)?.fields}
+          onFields={(f) => userId && rememberDraftFields(userId, f)}
           onNext={(d) => {
             setDraft(d);
             setStep("placement");
@@ -127,6 +144,7 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
             setCreated(ad);
             setStep("done");
           }}
+          onVerified={() => setSession((s) => (s ? { ...s, status: "verified" } : s))}
           onBack={() => setStep("details")}
           onRestart={() => void cancelAndRestart()}
         />
@@ -303,19 +321,26 @@ function DetailsStep({
   place,
   session,
   initial,
+  fields,
+  onFields,
   onNext,
   onRestart,
 }: {
   place: Place;
   session: PublicationSession;
   initial: AdDraft | null;
+  /** Несохранённые поля формы (возврат со страницы пополнения) */
+  fields?: DraftFields;
+  onFields: (fields: DraftFields) => void;
   onNext: (draft: AdDraft) => void;
   onRestart: () => void;
 }) {
   const i18n = useI18n();
   const { t } = i18n;
   const categories = useApiQuery("categories", getCategories);
-  const [type, setType] = useState<AdType>(initial?.type ?? "virtual_paper");
+  const start = initial ?? fields;
+  const [type, setType] = useState<AdType>(start?.type ?? "virtual_paper");
+  const [funds, setFunds] = useState<{ balance: number; price: number; missing: number } | null>(null);
   // Изображение уже загружено в сессию (при возврате с шага «Размещение» не загружаем повторно)
   const uploaded = useRef<{ url?: string }>(initial?.imageUrl ? { url: initial.imageUrl } : {});
   const [contentUploaded, setContentUploaded] = useState(Boolean(initial?.imageUrl));
@@ -328,7 +353,15 @@ function DetailsStep({
     const file = f.get("image");
     setPending(true);
     setError(null);
+    setFunds(null);
     try {
+      // Без средств на размещение дальше не идём (окончательно проверяет и списывает backend)
+      const w = await getWallet();
+      if (w.chargeEnabled && w.balance < w.publicationPrice) {
+        setFunds({ balance: w.balance, price: w.publicationPrice, missing: w.publicationPrice - w.balance });
+        setPending(false);
+        return;
+      }
       if (NEEDS_IMAGE.includes(type) && !contentUploaded) {
         if (!(file instanceof File) || file.size === 0) throw new LocalizedError("publish.needImage");
         if (file.size > MAX_UPLOAD) throw new LocalizedError("publish.tooBig");
@@ -361,7 +394,20 @@ function DetailsStep({
       <Alert tone="info">
         {t("publish.session", { place: place.kind === "group" ? t(place.title) : placeName(t, place.location.name), time: i18n.time(session.expiresAt) })}
       </Alert>
-      <form onSubmit={onSubmit} className="mt-4 space-y-4">
+      <form
+        onSubmit={onSubmit}
+        onChange={(e) => {
+          const f = new FormData(e.currentTarget);
+          onFields({
+            type: (f.get("type") as AdType | null) ?? type,
+            categoryId: String(f.get("categoryId") ?? "") || undefined,
+            title: String(f.get("title") ?? ""),
+            description: String(f.get("description") ?? ""),
+            durationDays: Number(f.get("durationDays")) || undefined,
+          });
+        }}
+        className="mt-4 space-y-4"
+      >
         <fieldset>
           <legend className="text-sm font-semibold">{t("ad.format")}</legend>
           <div className="mt-1 grid grid-cols-2 gap-2">
@@ -384,7 +430,7 @@ function DetailsStep({
         <label className="block text-sm font-semibold">
           {t("category.one")}
           {/* key: после загрузки категорий defaultValue применяется заново (возврат с шага «Размещение») */}
-          <select key={categories.data ? "ready" : "loading"} name="categoryId" required className={cn(FIELD, "mt-1")} disabled={!categories.data} defaultValue={initial?.categoryId ?? ""}>
+          <select key={categories.data ? "ready" : "loading"} name="categoryId" required className={cn(FIELD, "mt-1")} disabled={!categories.data} defaultValue={start?.categoryId ?? ""}>
             <option value="" disabled>{categories.loading ? t("common.loading") : t("category.choose")}</option>
             {categories.data?.map((c) => (
               <option key={c._id} value={c._id}>{categoryName(t, c)}</option>
@@ -393,15 +439,15 @@ function DetailsStep({
         </label>
         <label className="block text-sm font-semibold">
           {t("bc.title")}
-          <input name="title" required minLength={3} maxLength={120} defaultValue={initial?.title} className={cn(FIELD, "mt-1")} />
+          <input name="title" required minLength={3} maxLength={120} defaultValue={start?.title} className={cn(FIELD, "mt-1")} />
         </label>
         <label className="block text-sm font-semibold">
           {t("publish.description")} <span className="font-medium text-ink-500">{t("common.optional")}</span>
-          <textarea name="description" maxLength={2000} rows={4} defaultValue={initial?.description} className="mt-1 w-full rounded-control border border-ink-200 p-3 text-sm focus:border-brand-500 focus:outline-none" />
+          <textarea name="description" maxLength={2000} rows={4} defaultValue={start?.description} className="mt-1 w-full rounded-control border border-ink-200 p-3 text-sm focus:border-brand-500 focus:outline-none" />
         </label>
         <label className="block text-sm font-semibold">
           {t("publish.termDays")}
-          <input name="durationDays" type="number" min={1} max={30} defaultValue={initial?.durationDays ?? 14} className={cn(FIELD, "mt-1 w-32")} />
+          <input name="durationDays" type="number" min={1} max={30} defaultValue={start?.durationDays ?? 14} className={cn(FIELD, "mt-1 w-32")} />
         </label>
 
         {error != null && (
@@ -414,6 +460,7 @@ function DetailsStep({
             )}
           </Alert>
         )}
+        {funds && <InsufficientFundsNotice info={funds} from="/publish" />}
         <Button type="submit" size="lg" className="w-full" disabled={pending || !categories.data}>
           {pending ? t("publish.uploading") : t("publish.nextCamera")}
         </Button>

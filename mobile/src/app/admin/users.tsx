@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { type AdminUser, listUsers, setUserBlocked } from "@/api/admin";
@@ -77,6 +78,7 @@ function Users() {
           <Info label={t("users.registered")}>{i18n.date(u.createdAt)}</Info>
           {u.isBlocked && u.blockedReason ? <Info label={t("admin.reason")}>{u.blockedReason}</Info> : null}
         </View>
+        <Button title={t("wallet.title")} icon="wallet-outline" variant="secondary" onPress={() => router.push({ pathname: "/admin/user/[id]", params: { id: u._id } })} />
         {canToggle && <Button title={u.isBlocked ? t("users.unblock") : t("users.block")} variant={u.isBlocked ? "secondary" : "danger"} onPress={() => open(u)} />}
       </Card>
     );

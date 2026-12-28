@@ -50,6 +50,9 @@ const PATHS = {
   lock: "M6 11h12v10H6V11Zm2 0V7a4 4 0 0 1 8 0v4",
   store: "M4 9h16l-1-5H5L4 9Zm0 0v11h16V9M9 20v-6h6v6",
   logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m5 14 5-5-5-5m5 5H9",
+  wallet: "M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7Zm0 0 11-3v3m1 7.5h.01",
+  receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h3",
+  chart: "M4 20h16M7 16v-5m5 5V7m5 9v-8",
 } as const;
 
 export type IconName = keyof typeof PATHS;

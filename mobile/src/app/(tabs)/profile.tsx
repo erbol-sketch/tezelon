@@ -5,8 +5,10 @@ import { Alert, Linking, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getMe } from "@/api/services";
 import { Button, Card, EmptyState, MenuRow, T } from "@/components/ui";
+import { BalancePill, useMoney } from "@/components/wallet";
 import { useAuth } from "@/hooks/useAuth";
 import { useUnreadCount } from "@/hooks/useUnreadCount";
+import { useWallet } from "@/hooks/useWallet";
 import { useI18n } from "@/i18n";
 import { SUPPORT_PHONE, SUPPORT_PHONE_LABEL, SUPPORT_TELEGRAM } from "@/lib/config";
 import { fonts, themed, useTheme } from "@/theme";
@@ -34,6 +36,8 @@ export default function ProfileScreen() {
   );
 
   const unread = useUnreadCount();
+  const wallet = useWallet();
+  const money = useMoney();
 
   const support = (
     <Card style={{ padding: 0, overflow: "hidden" }}>
@@ -74,7 +78,10 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingTop: insets.top + 8, gap: 16 }}>
-      <T v="h1">{t("nav.profile")}</T>
+      <View style={styles.titleRow}>
+        <T v="h1">{t("nav.profile")}</T>
+        <BalancePill balance={wallet.data?.balance} />
+      </View>
       <Card style={styles.userCard}>
         <View style={styles.avatar}>
           <T style={styles.avatarText}>{(user?.name ?? "?").trim().charAt(0).toUpperCase()}</T>
@@ -93,6 +100,8 @@ export default function ProfileScreen() {
 
       <Card style={{ padding: 0, overflow: "hidden" }}>
         <MenuRow icon="albums-outline" title={t("profile.myAds")} hint={t("profile.myAdsHint")} onPress={() => router.push("/my-ads")} />
+        <View style={styles.sep} />
+        <MenuRow icon="wallet-outline" title={t("wallet.title")} hint={wallet.data ? t("wallet.profileHint", { amount: money(wallet.data.balance) }) : undefined} onPress={() => router.push("/wallet")} />
         <View style={styles.sep} />
         <MenuRow
           icon="notifications-outline"
@@ -124,6 +133,7 @@ export default function ProfileScreen() {
 const useStyles = themed(({ colors }) =>
   StyleSheet.create({
     userCard: { flexDirection: "row", alignItems: "center", gap: 14 },
+    titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
     avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brand600, alignItems: "center", justifyContent: "center" },
     avatarText: { color: "#fff", fontFamily: fonts.extrabold, fontSize: 22, lineHeight: 26 },
     sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.ink100, marginLeft: 66 },

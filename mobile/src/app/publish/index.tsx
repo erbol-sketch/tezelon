@@ -7,9 +7,11 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { getCategories, startPublication, uploadContent } from "@/api/services";
 import { FormMessage, FormScreen } from "@/components/Form";
 import { Button, EmptyState, ErrorState, Field, Loading, T } from "@/components/ui";
+import { BalancePill, InsufficientFundsCard } from "@/components/wallet";
 import { type AdDraft, usePublish } from "@/features/publish/PublishContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@/hooks/useQuery";
+import { useWallet } from "@/hooks/useWallet";
 import { categoryName, errorMessage, type MessageKey, useI18n } from "@/i18n";
 import { toUploadJpeg } from "@/lib/image";
 import { fonts, radius, themed, useTheme } from "@/theme";
@@ -30,6 +32,9 @@ export default function PublishDetailsScreen() {
   const { status } = useAuth();
   const { draft, setDraft, session, setSession } = usePublish();
   const categories = useQuery("categories", () => getCategories());
+  // Баланс обновляется при возвращении с экрана пополнения; поля формы — состояние этого экрана и не сбрасываются
+  const wallet = useWallet();
+  const [needFunds, setNeedFunds] = useState(false);
 
   const [title, setTitle] = useState(draft?.title ?? "");
   const [description, setDescription] = useState(draft?.description ?? "");
@@ -60,10 +65,19 @@ export default function PublishDetailsScreen() {
     }
   };
 
+  // Нехватка средств: подсказка, пока баланс меньше цены (окончательно проверяет и списывает backend)
+  const w = wallet.data;
+  const short = !!w && w.chargeEnabled && w.balance < w.publicationPrice;
+  const funds = needFunds && short && w ? { balance: w.balance, price: w.publicationPrice, missing: w.publicationPrice - w.balance } : null;
+
   const next = async () => {
     if (title.trim().length < 3) return setError(t("publish.shortTitle"));
     if (!categoryId) return setError(t("publish.needCategory"));
     if (NEEDS_IMAGE.includes(type) && !image) return setError(t("publish.needImage"));
+    if (short) {
+      setError(null);
+      return setNeedFunds(true);
+    }
     setBusy(true);
     setError(null);
     try {
@@ -96,7 +110,10 @@ export default function PublishDetailsScreen() {
 
   return (
     <FormScreen>
-      <T v="caption">{t("publish.step1of2")}</T>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <T v="caption">{t("publish.step1of2")}</T>
+        <BalancePill balance={wallet.data?.balance} />
+      </View>
       <Field label={t("publish.name")} value={title} onChangeText={setTitle} maxLength={120} placeholder={t("publish.nameExample")} />
       <Field label={t("publish.descriptionOptional")} value={description} onChangeText={setDescription} maxLength={2000} multiline style={{ minHeight: 90, textAlignVertical: "top", paddingTop: 12 }} />
 
@@ -145,6 +162,7 @@ export default function PublishDetailsScreen() {
       </View>
 
       <FormMessage text={error} />
+      {funds ? <InsufficientFundsCard info={funds} /> : null}
       <Button title={t("publish.nextWall")} icon="scan-outline" loading={busy} onPress={next} />
       <T v="caption" style={{ textAlign: "center" }}>
         {t("publish.moderationNote")}
