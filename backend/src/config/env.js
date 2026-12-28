@@ -155,6 +155,15 @@ const config = {
     sessionCleanupIntervalMs: toInt('SESSION_CLEANUP_INTERVAL_MS', 300_000, { min: 1000 }),
   },
 
+  // Внутренний кошелёк (UZS). Цена размещения — бизнес-правило, в коде (services/wallet.service.js).
+  wallet: {
+    // Списание за размещение. По умолчанию включено в development/test, выключено в production —
+    // после подключения настоящего платёжного провайдера (WALLET_CHARGE_ENABLED=true).
+    chargeEnabled: toBool('WALLET_CHARGE_ENABLED', !isProduction),
+    // Тестовое пополнение (без денег). В production недоступно никогда, независимо от переменной.
+    testTopUpEnabled: !isProduction && toBool('WALLET_TEST_TOPUP_ENABLED', true),
+  },
+
   rateLimit: {
     windowMs: toInt('RATE_LIMIT_WINDOW_MS', 15 * 60 * 1000, { min: 1000 }),
     max: toInt('RATE_LIMIT_MAX', 300, { min: 1 }),

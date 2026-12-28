@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as admin from '../controllers/admin.controller.js';
 import * as notifications from '../controllers/notification.controller.js';
+import * as wallet from '../controllers/wallet.controller.js';
 import { adminOnly } from '../middleware/admin.middleware.js';
 import { protect } from '../middleware/auth.middleware.js';
 import validate from '../middleware/validate.middleware.js';
@@ -13,6 +14,13 @@ import {
 } from '../validators/advertisement.validator.js';
 import { mongoIdParam, paginationQuery } from '../validators/common.validator.js';
 import { broadcastValidator } from '../validators/notification.validator.js';
+import {
+  adjustBalanceValidator,
+  adminListTransactionsValidator,
+  financePeriodValidator,
+  refundValidator,
+  transactionRefParam,
+} from '../validators/wallet.validator.js';
 
 const router = Router();
 
@@ -246,5 +254,14 @@ router.post('/notifications/broadcast', validate(broadcastValidator), notificati
  *       200: { description: Broadcasts }
  */
 router.get('/notifications/broadcasts', validate(paginationQuery), notifications.listBroadcasts);
+
+// Финансы и кошельки пользователей
+router.get('/finance/summary', validate(financePeriodValidator), wallet.financeSummary);
+router.get('/finance/daily', validate(financePeriodValidator), wallet.financeDaily);
+router.get('/wallet/transactions', validate(adminListTransactionsValidator), wallet.adminTransactions);
+router.get('/wallet/transactions/:id', validate(transactionRefParam), wallet.adminTransaction);
+router.post('/wallet/transactions/:id/refund', validate(refundValidator), wallet.refundCharge);
+router.get('/users/:id/wallet', validate([mongoIdParam('id')]), wallet.adminUserWallet);
+router.post('/users/:id/wallet/adjustments', validate(adjustBalanceValidator), wallet.adjustBalance);
 
 export default router;

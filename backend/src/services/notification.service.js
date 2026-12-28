@@ -22,6 +22,18 @@ export const listNotifications = async (userId, pagination) => {
   return { items, meta: { ...buildPageMeta(pagination, total), unreadCount } };
 };
 
+/**
+ * Персональное уведомление одному пользователю (например, об операции кошелька).
+ * Ошибка записи уведомления не должна ломать основную операцию — она логируется.
+ */
+export const notifyUser = async (userId, title, message) => {
+  try {
+    await Notification.create({ user: userId, title, message });
+  } catch (err) {
+    console.error('[notifications] failed to notify user:', err?.message);
+  }
+};
+
 export const countUnread = (userId) => Notification.countDocuments({ user: userId, readAt: null });
 
 /** Отметить прочитанным. Повторная отметка не меняет время прочтения; чужое уведомление — 404. */
