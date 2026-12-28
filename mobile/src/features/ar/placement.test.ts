@@ -8,25 +8,42 @@ import { canCapture, type FrameInput, initialPlacement, nextPlacement, PLACEMENT
 
 const cam: [number, number, number] = [0, 0, 0];
 const wallAt = (z: number) => [{ type: "ExistingPlaneUsingExtent", transform: { position: [0, 0, -z] as [number, number, number], rotation: [90, 0, 0] as [number, number, number] } }];
+const C = PLACEMENT_RULES.confirmMs;
 
+/** Кадр по умолчанию: стена в 60 см, телефон неподвижен */
 const frame = (now: number, over: Partial<FrameInput> = {}): FrameInput => ({
   now,
   trackingNormal: true,
   hasVerticalPlane: true,
   cameraPosition: cam,
   hits: wallAt(0.6),
+  cameraStill: true,
   ...over,
 });
 
 const run = (frames: FrameInput[], start: PlacementState = initialPlacement) => frames.reduce(nextPlacement, start);
+/** Кадры каждые 33 мс от from до to включительно */
+const frames = (from: number, to: number, over: Partial<FrameInput> = {}) => {
+  const out: FrameInput[] = [];
+  for (let t = from; t <= to; t += 33) out.push(frame(t, over));
+  return out;
+};
 
-test("стена в 60 см: сначала подтверждение, через 400 мс — разрешено", () => {
+test("стена в 60 см, телефон неподвижен: сначала подтверждение, через confirmMs — разрешено", () => {
   const a = run([frame(0)]);
   assert.equal(a.status, "confirming");
   assert.ok(Math.abs((a.distance ?? 0) - 0.6) < 1e-9);
-  const b = run([frame(0), frame(200), frame(PLACEMENT_RULES.confirmMs)]);
-  assert.equal(b.status, "ready");
-  assert.equal(canCapture(b, PLACEMENT_RULES.confirmMs + 10), true);
+  const b = run([frame(0), frame(200), frame(C)]);
+  assert.equal(b.status, "confirming", "выдержка начинается со второго кадра на том же месте");
+  const c = run([frame(0), frame(33), frame(200), frame(33 + C)]);
+  assert.equal(c.status, "ready");
+  assert.equal(canCapture(c, 33 + C + 10), true);
+});
+
+test("до истечения выдержки зелёного нет (короткая остановка во время движения)", () => {
+  const s = run([...frames(0, 1000, { cameraStill: false }), ...frames(1033, 1033 + C - 50)]);
+  assert.equal(s.status, "confirming");
+  assert.equal(canCapture(s, 1033 + C - 50), false);
 });
 
 test("дальше 1 метра — «Подойдите ближе», съёмка запрещена", () => {
@@ -36,18 +53,19 @@ test("дальше 1 метра — «Подойдите ближе», съём�
 });
 
 test("ровно 1 метр допустим", () => {
-  const s = run([frame(0, { hits: wallAt(1.0) }), frame(500, { hits: wallAt(1.0) })]);
+  const s = run(frames(0, 700, { hits: wallAt(1.0) }));
   assert.equal(s.status, "ready");
 });
 
 test("потеря трекинга сразу делает контур красным и сбрасывает подтверждение", () => {
-  const ready = run([frame(0), frame(500)]);
+  const ready = run(frames(0, 700));
   assert.equal(ready.status, "ready");
-  const lost = nextPlacement(ready, frame(520, { trackingNormal: false }));
+  const lost = nextPlacement(ready, frame(720, { trackingNormal: false }));
   assert.equal(lost.status, "lost");
-  assert.equal(canCapture(lost, 520), false);
+  assert.equal(lost.cameraStill, false);
+  assert.equal(canCapture(lost, 720), false);
   // восстановление: снова нужно подтверждение
-  const back = nextPlacement(lost, frame(600));
+  const back = nextPlacement(lost, frame(800));
   assert.equal(back.status, "confirming");
 });
 
@@ -73,14 +91,30 @@ test("без обнаруженной вертикальной плоскост�
   assert.equal(canCapture(s, 1000), false);
 });
 
-test("короткий пропуск hit-test не сбрасывает стену, долгий — сбрасывает", () => {
-  const ready = run([frame(0), frame(500)]);
-  const gap = nextPlacement(ready, frame(600, { hits: [] }));
-  assert.equal(gap.status, "ready");
-  // но для съёмки нужен свежий hit-test
-  assert.equal(canCapture(gap, 610), false);
-  const gone = nextPlacement(gap, frame(500 + PLACEMENT_RULES.hitGraceMs + 50, { hits: [] }));
+test("потеря поверхности сразу запрещает размещение, даже если телефон неподвижен", () => {
+  const ready = run(frames(0, 700));
+  assert.equal(ready.status, "ready");
+  const gap = nextPlacement(ready, frame(733, { hits: [] }));
+  assert.notEqual(gap.status, "ready", "без поверхности зелёного нет");
+  assert.equal(canCapture(gap, 733), false);
+  // стена при коротком пропуске помнится…
+  assert.notEqual(gap.distance, null);
+  // …и если телефон всё это время неподвижен, выдержку заново ждать не нужно
+  const back = nextPlacement(gap, frame(766));
+  assert.equal(back.status, "ready");
+  assert.equal(canCapture(back, 766), true);
+  // долгий пропуск — стена сброшена
+  const gone = nextPlacement(gap, frame(700 + PLACEMENT_RULES.hitGraceMs + 50, { hits: [] }));
   assert.equal(gone.status, "searching");
+  assert.equal(canCapture(gone, 700 + PLACEMENT_RULES.hitGraceMs + 50), false);
+});
+
+test("пропуск поверхности во время движения сбрасывает выдержку", () => {
+  const ready = run(frames(0, 700));
+  const gap = nextPlacement(ready, frame(733, { hits: [], cameraStill: false }));
+  assert.equal(gap.okSince, null);
+  const back = nextPlacement(gap, frame(766));
+  assert.equal(back.status, "confirming");
 });
 
 test("некорректные числа от трекинга игнорируются", () => {
@@ -92,6 +126,50 @@ test("выбирается ближайшая стена", () => {
   const hits = [...wallAt(2), ...wallAt(0.7)];
   const s = run([frame(0, { hits })]);
   assert.ok(Math.abs((s.distance ?? 0) - 0.7) < 1e-9);
+});
+
+// ───── Движение и неподвижность камеры ─────
+
+test("пока телефон движется, размещение заблокировано (красный), сколько бы ни длилось", () => {
+  const s = run(frames(0, 5000, { cameraStill: false }));
+  assert.equal(s.status, "confirming");
+  assert.equal(s.cameraStill, false);
+  assert.equal(placementHint(s), "ar.hold");
+  assert.equal(canCapture(s, 5000), false);
+});
+
+test("без сведений о неподвижности размещение не разрешается", () => {
+  const s = run(frames(0, 2000, { cameraStill: undefined }));
+  assert.equal(s.status, "confirming");
+  assert.equal(canCapture(s, 2000), false);
+});
+
+test("переход красный → зелёный → красный → зелёный", () => {
+  let s = run(frames(0, 300, { cameraStill: false }));
+  assert.equal(s.status, "confirming");
+  // остановили телефон
+  s = run(frames(333, 333 + C + 66), s);
+  assert.equal(s.status, "ready");
+  assert.equal(canCapture(s, 333 + C + 66), true);
+  // снова повели — красный в первом же кадре
+  const t1 = 333 + C + 99;
+  s = nextPlacement(s, frame(t1, { cameraStill: false }));
+  assert.equal(s.status, "confirming");
+  assert.equal(s.okSince, null);
+  assert.equal(canCapture(s, t1), false);
+  // снова остановили: зелёный только после полной выдержки
+  s = run(frames(t1 + 33, t1 + 33 + C - 40), s);
+  assert.equal(s.status, "confirming");
+  s = run(frames(t1 + 33 + C - 7, t1 + 33 + C + 60), s);
+  assert.equal(s.status, "ready");
+});
+
+test("canCapture проверяет неподвижность и по самому состоянию", () => {
+  const ready = run(frames(0, 700));
+  assert.equal(canCapture(ready, 700), true);
+  assert.equal(canCapture({ ...ready, cameraStill: false }, 700), false);
+  assert.equal(canCapture({ ...ready, missSince: 690 }, 700), false);
+  assert.equal(canCapture(ready, 700 + PLACEMENT_RULES.captureMs + 1), false, "попадание устарело");
 });
 
 // ───── Ориентация стены, промахи, подтверждение ─────
@@ -149,41 +227,48 @@ test("пол, потолок и наклонная поверхность не �
 });
 
 const aim = (x: number, z = 0.6, y = 0) => [{ type: "ExistingPlaneUsingExtent", transform: { position: [x, y, -z] as Vec3, rotation: [90, 0, 0] as Vec3 } }];
-const locked = () => run([frame(0), frame(200), frame(400)]);
+const locked = () => run(frames(0, 700));
 
-test("после подтверждения дрожание прицела и плавное движение вдоль стены не гасят зелёную рамку", () => {
+test("дрожание прицела в пределах нескольких см при неподвижном телефоне не гасит зелёный", () => {
   let s = locked();
   assert.equal(s.status, "ready");
   for (let i = 1; i <= 30; i++) {
-    s = nextPlacement(s, frame(400 + i * 33, { hits: aim(i * 0.02 + (i % 2 ? 0.04 : -0.04)) }));
+    s = nextPlacement(s, frame(700 + i * 33, { hits: aim(i % 2 ? 0.01 : -0.01) }));
     assert.equal(s.status, "ready");
   }
-  assert.equal(canCapture(s, 400 + 30 * 33), true);
+});
+
+test("ведение телефона вдоль стены гасит зелёный (камера движется)", () => {
+  let s = locked();
+  for (let i = 1; i <= 30; i++) s = nextPlacement(s, frame(700 + i * 33, { hits: aim(i * 0.02), cameraStill: i < 2 }));
+  assert.equal(s.status, "confirming");
+  assert.equal(canCapture(s, 700 + 30 * 33), false);
+});
+
+test("скачок прицела на другое место требует нового подтверждения", () => {
+  const s = nextPlacement(locked(), frame(733, { hits: aim(0.3) }));
+  assert.equal(s.status, "confirming");
+  assert.equal(canCapture(s, 733), false);
 });
 
 test("другая стена требует нового подтверждения", () => {
   const side = [{ type: "ExistingPlaneUsingExtent", transform: { position: [0.1, 0, -0.5] as Vec3, rotation: viroEuler([0, 0, 1], [-1, 0, 0], [0, -1, 0]) } }];
-  const s = nextPlacement(locked(), frame(433, { hits: side }));
+  const s = nextPlacement(locked(), frame(733, { hits: side }));
   assert.equal(s.status, "confirming");
-  assert.equal(canCapture(s, 433), false);
-});
-
-test("пока камера ведётся вдоль стены, размещение не подтверждается", () => {
-  let s = initialPlacement;
-  for (let i = 0; i <= 40; i++) s = nextPlacement(s, frame(i * 33, { hits: aim(i * 0.02 - 0.4) }));
-  assert.equal(s.status, "confirming");
+  assert.equal(canCapture(s, 733), false);
 });
 
 test("промахи запрещают съёмку, возврат прицела требует нового подтверждения", () => {
   let s = locked();
-  for (let t = 500; t <= 2400; t += 100) s = nextPlacement(s, frame(t, { hits: [] }));
+  for (let t = 800; t <= 2400; t += 100) s = nextPlacement(s, frame(t, { hits: [] }));
   assert.equal(s.status, "searching");
   assert.equal(s.distance, null);
   assert.equal(placementHint(s), "ar.noWall");
   assert.equal(canCapture(s, 2400), false);
   s = nextPlacement(s, frame(2500));
   assert.equal(s.status, "confirming");
-  assert.equal(run([frame(2950)], s).status, "ready");
+  s = run(frames(2533, 2533 + C + 33), s);
+  assert.equal(s.status, "ready");
 });
 
 test("один промах после долгой тишины сразу гасит зелёную рамку", () => {
@@ -192,11 +277,11 @@ test("один промах после долгой тишины сразу га
 });
 
 test("подтверждение не обходит предел 1 метр", () => {
-  const far = nextPlacement(locked(), frame(433, { hits: wallAt(1.001) }));
+  const far = nextPlacement(locked(), frame(733, { hits: wallAt(1.001) }));
   assert.equal(far.status, "tooFar");
-  assert.equal(canCapture(far, 433), false);
+  assert.equal(canCapture(far, 733), false);
   // возврат в пределы метра — только через новое подтверждение
-  assert.equal(nextPlacement(far, frame(466, { hits: wallAt(0.99) })).status, "confirming");
+  assert.equal(nextPlacement(far, frame(766, { hits: wallAt(0.99) })).status, "confirming");
 });
 
 test("слишком близко — отдельная причина", () => {
@@ -206,9 +291,9 @@ test("слишком близко — отдельная причина", () => 
 });
 
 test("подсказка называет причину плохого трекинга", () => {
-  const lost = nextPlacement(locked(), frame(500, { trackingNormal: false, trackingIssue: "light" }));
+  const lost = nextPlacement(locked(), frame(733, { trackingNormal: false, trackingIssue: "light" }));
   assert.equal(placementHint(lost), "ar.dark");
-  assert.equal(nextPlacement(lost, frame(533)).trackingIssue, null);
+  assert.equal(nextPlacement(lost, frame(766)).trackingIssue, null);
   // причина известна уже при запуске, до первого нормального трекинга
   assert.equal(placementHint(nextPlacement(initialPlacement, frame(0, { trackingNormal: false, trackingIssue: "motion" }))), "ar.fast");
 });

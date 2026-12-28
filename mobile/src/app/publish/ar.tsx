@@ -6,6 +6,7 @@ import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, View } fro
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createAdvertisement, uploadCapture } from "@/api/services";
 import { Button, EmptyState, T } from "@/components/ui";
+import { AimGhost } from "@/features/ar/AimGhost";
 import { canCapture, initialPlacement, type PlacementState, placementHint } from "@/features/ar/placement";
 import { type TakeScreenshot, WallScene, type WallSceneBridge } from "@/features/ar/WallScene";
 import { usePublish } from "@/features/publish/PublishContext";
@@ -66,6 +67,7 @@ export default function ArPlacementScreen() {
   const [tagged, setTagged] = useState<{ bridge: WallSceneBridge | null; s: PlacementState }>({ bridge: null, s: initialPlacement });
   const [shot, setShot] = useState<{ bridge: WallSceneBridge; take: TakeScreenshot } | null>(null);
   const [verifier, setVerifier] = useState<{ bridge: WallSceneBridge; verify: () => Promise<PlacementState> } | null>(null);
+  const [onWall, setOnWall] = useState<{ bridge: WallSceneBridge | null; v: boolean }>({ bridge: null, v: false });
   const [busy, setBusy] = useState<null | "capture" | "upload" | "create">(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,12 +115,14 @@ export default function ArPlacementScreen() {
       onPlacement: (s) => setTagged({ bridge: b, s }),
       onScreenshotReady: (take) => setShot({ bridge: b, take }),
       onVerifyReady: (verify) => setVerifier({ bridge: b, verify }),
+      onFlyerVisible: (v) => setOnWall({ bridge: b, v }),
     };
     return b;
     // runId пересоздаёт bridge при каждом запуске AR-сессии
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft?.title, draft?.contentUri, runId]);
   const placement = arRunning && tagged.bridge === bridge ? tagged.s : initialPlacement;
+  const flyerOnWall = arRunning && onWall.bridge === bridge && onWall.v;
 
   const onSessionError = (e: ViroARSessionError) => {
     if (e.error === "CAMERA_PERMISSIONS_NOT_GRANTED") return setCamera("denied");
@@ -130,6 +134,8 @@ export default function ArPlacementScreen() {
   const gpsOk = gps.status === "ready" && !gps.fix?.mocked;
   // Единое условие для рамки в сцене, подсказки и кнопки: зелёный цвет означает, что снять можно прямо сейчас
   const ok = arRunning && placement.status === "ready" && gpsOk;
+  // Тот же объект между перерисовками экрана (≈10 раз в секунду): навигатор не передаёт его в native заново
+  const appProps = useMemo(() => ({ bridge, allowed: gpsOk }), [bridge, gpsOk]);
   const captureEnabled = ok && !busy && !!session && !!draft;
 
   const capture = async () => {
@@ -230,7 +236,7 @@ export default function ArPlacementScreen() {
           style={styles.fill}
           autofocus
           initialScene={{ scene: WallScene as unknown as () => React.JSX.Element }}
-          viroAppProps={{ bridge, allowed: gpsOk }}
+          viroAppProps={appProps}
           onARSessionError={onSessionError}
         />
       ) : (
@@ -238,6 +244,9 @@ export default function ArPlacementScreen() {
           <ActivityIndicator color="#fff" />
         </View>
       )}
+
+      {/* Пока стена не найдена — прицел в центре; на стене листовка рисуется в самой AR-сцене */}
+      {arRunning && <AimGhost visible={!flyerOnWall} color={colors.arBad} contentUri={draft.contentUri} title={draft.title} />}
 
       {/* Верх: закрыть + подсказка */}
       <View style={[styles.top, { paddingTop: insets.top + 8 }]}>

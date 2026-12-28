@@ -41,7 +41,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "doctor": "expo-doctor",
-    "test:unit": "node --test src/features/ar/placement.test.ts src/features/location/fix.test.ts src/features/map/markerStore.test.ts"
+    "test:unit": "node --test src/features/ar/placement.test.ts src/features/ar/motion.test.ts src/features/ar/stabilizer.test.ts src/features/ar/indicator.test.ts src/features/location/fix.test.ts src/features/map/markerStore.test.ts"
   },
   "private": true,
   "expo": {

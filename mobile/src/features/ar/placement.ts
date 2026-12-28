@@ -2,8 +2,14 @@
  * Решение «можно ли разместить листовку» по данным настоящего AR-трекинга (ARKit / ARCore).
  * Чистая функция без зависимостей от Viro — проверяется unit-тестами.
  *
- * Листовка всегда нарисована в центре экрана (см. WallScene.tsx), поэтому её положение здесь не считается:
- * функция отвечает только за то, подходит ли поверхность, на которую сейчас смотрит центр камеры.
+ * Здесь решается только, подходит ли поверхность, на которую смотрит центр камеры, и можно ли размещать
+ * прямо сейчас. Поза листовки на стене сглаживается отдельно (stabilizer.ts), движение камеры — motion.ts.
+ *
+ * Размещение разрешено («ready», зелёный), только когда одновременно и непрерывно в течение confirmMs:
+ * - трекинг нормальный, прицел попадает в обнаруженную вертикальную стену в пределах 15 см…1 м;
+ * - камера неподвижна (cameraStill из motion.ts);
+ * - прицел не перескочил на другую стену или далёкую точку.
+ * Любое нарушение сразу снимает «ready» (красный); после этого снова нужна полная выдержка confirmMs.
  *
  * Входные данные каждого кадра:
  * - состояние трекинга (только NORMAL считается надёжным);
@@ -40,7 +46,7 @@ export type PlacementStatus =
   | "tooFar"
   /** Стена найдена, но слишком близко */
   | "tooClose"
-  /** Стена найдена на подходящем расстоянии, ждём стабильности */
+  /** Стена найдена на подходящем расстоянии, но телефон движется или неподвижность ещё подтверждается */
   | "confirming"
   /** Размещение подтверждено */
   | "ready";
@@ -51,10 +57,10 @@ export interface PlacementState {
   status: PlacementStatus;
   /** Расстояние до стены, м (если стена в кадре) */
   distance: number | null;
-  /** Время (мс), с которого непрерывно выполняются условия размещения */
+  /** Время (мс), с которого непрерывно выполняются условия размещения (включая неподвижность камеры) */
   okSince: number | null;
-  /** Точка стены, вокруг которой прицел должен удерживаться для подтверждения */
-  steadyAt: Vec3 | null;
+  /** Точка попадания прицела в стену в последнем кадре с попаданием */
+  aim: Vec3 | null;
   /** Направление стены (°), для которой идёт или получено подтверждение */
   wallYaw: number | null;
   /** Время последнего попадания в стену */
@@ -65,18 +71,21 @@ export interface PlacementState {
   trackingIssue: TrackingIssue | null;
   /** Был ли трекинг нормальным хотя бы раз (для подсказки при запуске) */
   everTracked: boolean;
+  /** Камера неподвижна по данным motion.ts (в последнем кадре) */
+  cameraStill: boolean;
 }
 
 export const PLACEMENT_RULES = {
   maxDistance: 1.0,
   /** Ближе 15 см трекинг ненадёжен */
   minDistance: 0.15,
-  /** Сколько условия должны выполняться подряд, прежде чем контур станет зелёным */
-  confirmMs: 400,
-  /** Короткие пропуски hit-test (дрожание) не сбрасывают найденную стену */
+  /** Сколько все условия (включая неподвижность) должны выполняться подряд, прежде чем контур станет зелёным.
+   *  Короткие остановки во время движения зелёный не дают. */
+  confirmMs: 500,
+  /** Короткие пропуски hit-test не сбрасывают найденную стену (но размещение на это время запрещено) */
   hitGraceMs: 350,
-  /** Пока идёт подтверждение, прицел не должен уходить дальше, м */
-  steadyRadius: 0.05,
+  /** Прицел перескочил дальше этого между кадрами — это уже другое место, подтверждение заново, м */
+  aimJump: 0.05,
   /** Стена под другим углом (°) — это другая стена: нужно новое подтверждение */
   sameWallAngle: 20,
   /** Насколько нормаль может отклоняться от горизонтали, чтобы поверхность считалась вертикальной, ° */
@@ -92,12 +101,13 @@ export const initialPlacement: PlacementState = {
   status: "initializing",
   distance: null,
   okSince: null,
-  steadyAt: null,
+  aim: null,
   wallYaw: null,
   lastHitAt: null,
   missSince: null,
   trackingIssue: null,
   everTracked: false,
+  cameraStill: false,
 };
 
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -133,16 +143,19 @@ export interface FrameInput {
   cameraPosition: Vec3 | null;
   hits: HitResult[] | null;
   trackingIssue?: TrackingIssue | null;
+  /** Камера неподвижна (motion.ts). Без явного true размещение не разрешается */
+  cameraStill?: boolean;
 }
 
-const reset = { distance: null, okSince: null, steadyAt: null, wallYaw: null } as const;
+const reset = { distance: null, okSince: null, aim: null, wallYaw: null } as const;
 
 /** Следующее состояние размещения по данным кадра. */
 export function nextPlacement(prev: PlacementState, f: FrameInput): PlacementState {
   const R = PLACEMENT_RULES;
   // Без нормального трекинга никакие измерения не считаются достоверными
+  const still = f.cameraStill === true;
   if (!f.trackingNormal) {
-    return { ...prev, ...reset, status: prev.everTracked ? "lost" : "initializing", trackingIssue: f.trackingIssue ?? null };
+    return { ...prev, ...reset, status: prev.everTracked ? "lost" : "initializing", trackingIssue: f.trackingIssue ?? null, cameraStill: false };
   }
 
   const cam = f.cameraPosition;
@@ -167,23 +180,26 @@ export function nextPlacement(prev: PlacementState, f: FrameInput): PlacementSta
   }
 
   if (!best) {
-    const missed = { ...prev, missSince: prev.missSince ?? f.now, trackingIssue: null, everTracked: true };
-    // Короткий пропуск — сохраняем найденную стену, но canCapture без свежего попадания съёмку не разрешит
-    if (prev.distance !== null && prev.lastHitAt !== null && f.now - prev.lastHitAt <= R.hitGraceMs) return missed;
+    const missed = { ...prev, missSince: prev.missSince ?? f.now, trackingIssue: null, everTracked: true, cameraStill: still };
+    // Короткий пропуск — стена и (если телефон неподвижен) выдержка сохраняются, чтобы не начинать заново,
+    // но размещать без поверхности нельзя: «ready» снимается до следующего попадания
+    if (prev.distance !== null && prev.lastHitAt !== null && f.now - prev.lastHitAt <= R.hitGraceMs) {
+      return { ...missed, status: prev.status === "ready" ? "confirming" : prev.status, okSince: still ? prev.okSince : null };
+    }
     return { ...missed, ...reset, status: tilted ? "unsuitable" : unrecognized ? "scanning" : "searching" };
   }
 
-  const seen = { distance: best.d, wallYaw: best.yaw, lastHitAt: f.now, missSince: null, trackingIssue: null, everTracked: true };
+  const seen = { distance: best.d, wallYaw: best.yaw, aim: best.position, lastHitAt: f.now, missSince: null, trackingIssue: null, everTracked: true, cameraStill: still };
   if (best.d > R.maxDistance || best.d < R.minDistance) {
-    return { ...seen, status: best.d > R.maxDistance ? "tooFar" : "tooClose", okSince: null, steadyAt: null };
+    return { ...seen, status: best.d > R.maxDistance ? "tooFar" : "tooClose", okSince: null };
   }
 
+  // Подтверждение идёт, только пока телефон неподвижен, стена та же и прицел не перескочил
   const sameWall = prev.wallYaw !== null && Math.abs(angleDiff(best.yaw, prev.wallYaw)) <= R.sameWallAngle;
-  // После подтверждения можно плавно вести телефон вдоль той же стены, до подтверждения — держать ровно
-  const steady = sameWall && (prev.status === "ready" || (prev.steadyAt !== null && dist(prev.steadyAt, best.position) <= R.steadyRadius));
-  const okSince = steady && prev.okSince !== null ? prev.okSince : f.now;
-  const steadyAt = steady && prev.steadyAt !== null ? prev.steadyAt : best.position;
-  return { ...seen, status: f.now - okSince >= R.confirmMs ? "ready" : "confirming", okSince, steadyAt };
+  const sameSpot = prev.aim !== null && dist(prev.aim, best.position) <= R.aimJump;
+  const steady = still && sameWall && sameSpot;
+  const okSince = steady ? (prev.okSince ?? f.now) : null;
+  return { ...seen, status: okSince !== null && f.now - okSince >= R.confirmMs ? "ready" : "confirming", okSince };
 }
 
 const ISSUE_HINT: Record<TrackingIssue, MessageKey> = {
@@ -209,7 +225,7 @@ export function placementHint(s: PlacementState): MessageKey {
   return s.status === "lost" ? "ar.lost" : STATUS_HINT[s.status];
 }
 
-/** Съёмка разрешена только при подтверждённом размещении и свежем попадании в стену. */
+/** Съёмка разрешена только при подтверждённом размещении, неподвижной камере и свежем попадании в стену. */
 export function canCapture(s: PlacementState, now: number): boolean {
-  return s.status === "ready" && s.missSince === null && s.lastHitAt !== null && now - s.lastHitAt <= PLACEMENT_RULES.captureMs;
+  return s.status === "ready" && s.cameraStill && s.missSince === null && s.lastHitAt !== null && now - s.lastHitAt <= PLACEMENT_RULES.captureMs;
 }
