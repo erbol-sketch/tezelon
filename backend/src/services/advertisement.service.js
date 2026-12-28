@@ -22,6 +22,7 @@ import {
 } from './lifecycle.service.js';
 import { PUBLIC_LOCATION_FILTER, getPublicLocationOrFail } from './location.service.js';
 import { deleteImage } from './upload.service.js';
+import { assertCanAffordPublication, chargeForPublication, notifyCharged, reverseCharge } from './wallet.service.js';
 
 const isAdmin = (user) => user?.role === 'admin';
 const isOwner = (user, ad) => user && String(ad.user?._id ?? ad.user) === String(user._id);
@@ -244,6 +245,9 @@ const createForLocation = async (user, data, pubSession, location) => {
     }
   }
 
+  // КОШЕЛЁК: без 500 сумов объявление не создаётся (быстрая проверка; окончательная — атомарно при списании)
+  await assertCanAffordPublication(user, pubSession._id);
+
   // Освобождаем места истёкших объявлений до проверки ёмкости
   await expireDueAdvertisements({ locationId: location._id });
 
@@ -261,8 +265,12 @@ const createForLocation = async (user, data, pubSession, location) => {
   const durationDays = data.durationDays ?? config.advertisements.defaultDurationDays;
   const meta = pubSession.captureMetadata;
 
+  let charge = null;
   const ad = await runInTransaction(async (session) => {
     const now = new Date();
+    charge = null;
+    // ID объявления заранее: им помечается списание (одно объявление — одно списание)
+    const advertisementId = new mongoose.Types.ObjectId();
     // 1. Атомарно потребляем сессию — одна сессия = одно объявление
     const consumed = await PublicationSession.findOneAndUpdate(
       { _id: pubSession._id, user: user._id, status: 'verified', expiresAt: { $gt: now } },
@@ -279,10 +287,17 @@ const createForLocation = async (user, data, pubSession, location) => {
         reserved = true;
       }
 
-      // 3. Создаём объявление
+      // 3. Списываем стоимость размещения (в той же транзакции: ошибка размещения откатывает списание)
+      charge = await chargeForPublication(
+        { userId: user._id, advertisementId, publicationSessionId: pubSession._id, title: data.title },
+        session
+      );
+
+      // 4. Создаём объявление
       const [created] = await Advertisement.create(
         [
           {
+            _id: advertisementId,
             title: data.title,
             description: data.description,
             user: user._id,
@@ -320,6 +335,7 @@ const createForLocation = async (user, data, pubSession, location) => {
       // Компенсация для MongoDB без транзакций
       if (!session) {
         if (reserved) await releaseCapacity(location._id);
+        if (charge) await reverseCharge(charge);
         await PublicationSession.updateOne(
           { _id: pubSession._id, status: 'consumed' },
           { $set: { status: 'verified' }, $unset: { consumedAt: 1 } }
@@ -329,6 +345,7 @@ const createForLocation = async (user, data, pubSession, location) => {
     }
   });
 
+  if (charge) await notifyCharged(user._id, charge);
   return toAuthorView(ad);
 };
 
