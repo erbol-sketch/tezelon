@@ -6,12 +6,13 @@ import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, View } fro
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createAdvertisement, uploadCapture } from "@/api/services";
 import { Button, EmptyState, T } from "@/components/ui";
-import { InsufficientFundsCard } from "@/components/wallet";
+import { BalancePill, InsufficientFundsCard } from "@/components/wallet";
 import { AimGhost } from "@/features/ar/AimGhost";
 import { canCapture, initialPlacement, type PlacementState, placementHint } from "@/features/ar/placement";
 import { type TakeScreenshot, WallScene, type WallSceneBridge } from "@/features/ar/WallScene";
 import { usePublish } from "@/features/publish/PublishContext";
 import { useGps } from "@/hooks/useGps";
+import { useWallet } from "@/hooks/useWallet";
 import { errorMessage, type MessageKey, useI18n } from "@/i18n";
 import { type InsufficientFunds, insufficientFunds } from "@/i18n/shared/wallet";
 import { MAX_GPS_ACCURACY_METERS, WEB_URL } from "@/lib/config";
@@ -77,6 +78,7 @@ export default function ArPlacementScreen() {
 
   const arRunning = support === "supported" && camera === "granted" && focused && appActive && !sessionError;
   const gps = useGps(focused && appActive);
+  const wallet = useWallet();
 
   useFocusEffect(
     useCallback(() => {
@@ -170,7 +172,7 @@ export default function ArPlacementScreen() {
     setError(null);
     setBusy("capture");
     try {
-      // Повторная проверка в момент нажатия: новый hit-test и самые свежие координаты, а не то, что было на экране
+      // Повторная проверка в момент нажатия: свежая поза камеры (телефон всё ещё неподвижен) и самые свежие координаты
       const checked = await verifier.verify();
       if (!canCapture(checked, Date.now())) return setError(t("ar.aimFlyer"));
       const fix = gps.currentFix();
@@ -275,11 +277,11 @@ export default function ArPlacementScreen() {
         </View>
       )}
 
-      {/* Пока стена не найдена — прицел в центре; на стене листовка рисуется в самой AR-сцене */}
+      {/* Пока AR не дал позу камеры — прицел в центре; дальше листовка рисуется в самой AR-сцене */}
       {arRunning && <AimGhost visible={!flyerOnWall} color={colors.arBad} contentUri={draft.contentUri} title={draft.title} />}
 
-      {/* Верх: закрыть + подсказка */}
-      <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
+      {/* Верх: закрыть + подсказка + баланс. zIndex/elevation — панели всегда над AR-видом и прицелом */}
+      <View style={[styles.top, styles.overlay, { paddingTop: insets.top + 8 }]}>
         <Pressable accessibilityLabel={t("common.back")} onPress={close} style={styles.round} hitSlop={8}>
           <Ionicons name="chevron-back" size={24} color="#fff" />
         </Pressable>
@@ -287,10 +289,13 @@ export default function ArPlacementScreen() {
           <View style={[styles.dot, { backgroundColor: ok ? colors.arOk : colors.arBad }]} />
           <T style={styles.hintText}>{hint}</T>
         </View>
+        <View style={styles.balance}>
+          <BalancePill balance={wallet.data?.balance} />
+        </View>
       </View>
 
       {/* Низ: GPS, ошибки, кнопка съёмки */}
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 16 }]}>
+      <View style={[styles.bottom, styles.overlay, { paddingBottom: insets.bottom + 16 }]}>
         <View style={styles.gps}>
           <Ionicons name={gpsOk ? "location" : "location-outline"} size={16} color={gpsOk ? colors.arOk : "#fbbf24"} />
           <T style={styles.gpsText}>{gpsText}</T>
@@ -344,6 +349,8 @@ export default function ArPlacementScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  overlay: { zIndex: 10, elevation: 10 },
+  balance: { height: 44, justifyContent: "center" },
   top: { position: "absolute", left: 0, right: 0, top: 0, paddingHorizontal: 12, flexDirection: "row", alignItems: "flex-start", gap: 10 },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
   hint: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.lg, backgroundColor: "rgba(0,0,0,0.55)", borderWidth: 1.5 },

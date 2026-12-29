@@ -25,7 +25,7 @@ const POLL_TIMEOUT_MS = 1000;
 const STALE_MS = 1200;
 /** Интерфейс поверх камеры обновляем ~10 раз в секунду (смена статуса — сразу) */
 const UI_MS = 100;
-/** Без попаданий в стену листовка остаётся на прежнем месте стены (красной) столько, потом плавно гаснет */
+/** Без данных камеры листовка остаётся на прежнем месте (красной) столько, потом плавно гаснет */
 const KEEP_POSE_MS = 1500;
 
 const ISSUES: Partial<Record<ViroTrackingReason, TrackingIssue>> = {
@@ -44,9 +44,9 @@ export interface WallSceneBridge {
   onPlacement: (s: PlacementState) => void;
   /** Доступ к снимку AR-вида (камера + листовка) */
   onScreenshotReady: (take: TakeScreenshot) => void;
-  /** Доступ к повторной проверке: выполняет новый hit-test и возвращает состояние после него */
+  /** Доступ к повторной проверке: запрашивает свежую позу камеры (и hit-test) и возвращает состояние после неё */
   onVerifyReady: (verify: () => Promise<PlacementState>) => void;
-  /** Листовка стоит на стене (true) или стена не найдена и листовки в сцене нет (false) */
+  /** Листовка есть в сцене (true) или данных камеры ещё нет и листовки в сцене нет (false) */
   onFlyerVisible?: (visible: boolean) => void;
 }
 
@@ -63,12 +63,13 @@ interface SceneProps {
 type CameraPose = Pick<CameraSample, "position" | "forward" | "up">;
 
 /**
- * AR-сцена: только вертикальные плоскости, hit-test из центра камеры.
+ * AR-сцена: вертикальные плоскости и hit-test из центра камеры — только чтобы поставить листовку на стену,
+ * если она найдена. Для разрешения размещения стена не нужна.
  *
  * Каждый кадр с данными (событие Viro или собственный запрос, пока Viro молчит):
  * 1. поза камеры → motion.ts: движется телефон или неподвижен;
- * 2. hit-test + неподвижность → placement.ts: можно ли размещать (зелёный) или нет (красный);
- * 3. точка прицела на стене → stabilizer.ts: сглаженная поза листовки на стене.
+ * 2. неподвижность → placement.ts: можно ли размещать (зелёный) или нет (красный);
+ * 3. точка на стене или перед камерой → stabilizer.ts: сглаженная поза листовки (при зелёном — зафиксирована).
  * allowed — остальные условия размещения (GPS): без них подсветка остаётся красной.
  */
 export function WallScene(props: SceneProps) {
@@ -120,11 +121,14 @@ export function WallScene(props: SceneProps) {
     }
   };
 
-  /** Листовка: новая цель при свежем попадании в стену; без попаданий — стоит на месте, потом гаснет */
+  /**
+   * Листовка: новая цель при свежем кадре (на стене или перед камерой); без данных — стоит на месте, потом гаснет.
+   * Пока размещение подтверждено (зелёный), поза зафиксирована: снимок получает именно её.
+   */
   const moveFlyer = (now: number) => {
     const s = state.current;
-    if (s.lastHitAt === now && s.aim && s.wallYaw !== null) {
-      stab.current = nextStabilizer(stab.current, flyerTarget(s.aim, s.wallYaw), now);
+    if (s.seenAt === now && s.aim && s.wallYaw !== null) {
+      if (s.status !== "ready" || !stab.current.pose) stab.current = nextStabilizer(stab.current, flyerTarget(s.aim, s.wallYaw), now);
       lastPoseAt.current = now;
     } else if (stab.current.pose && now - lastPoseAt.current > KEEP_POSE_MS) {
       stab.current = initialStabilizer;
@@ -159,6 +163,7 @@ export function WallScene(props: SceneProps) {
         trackingNormal: tracking.current,
         hasVerticalPlane: verticalAnchors.current.size > 0,
         cameraPosition: camera?.position ?? null,
+        cameraForward: camera?.forward ?? null,
         hits,
         cameraStill: isStill(motion.current, now),
       }),

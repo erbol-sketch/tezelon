@@ -169,7 +169,7 @@ const wall = [{ type: "ExistingPlaneUsingExtent", transform: { position: [0, 0, 
 const scene = (samples: CameraSample[], over: Partial<FrameInput> = {}, start = { m: initialMotion, p: initialPlacement as PlacementState }) =>
   samples.reduce(({ m, p }, s) => {
     const m2 = nextMotion(m, s);
-    const p2 = nextPlacement(p, { now: s.t, trackingNormal: true, hasVerticalPlane: true, cameraPosition: s.position, hits: wall, cameraStill: isStill(m2, s.t), ...over });
+    const p2 = nextPlacement(p, { now: s.t, trackingNormal: true, hasVerticalPlane: true, cameraPosition: s.position, cameraForward: s.forward, hits: wall, cameraStill: isStill(m2, s.t), ...over });
     return { m: m2, p: p2 };
   }, start);
 
@@ -206,13 +206,20 @@ test("сцена: короткие остановки во время движе
   }
 });
 
-test("сцена: телефон неподвижен, но поверхность потеряна — размещать нельзя", () => {
+test("сцена: стены нет — размещение решает только неподвижность", () => {
+  let s = scene(sliding(0, 1000, 0.15), { hits: [], hasVerticalPlane: false });
+  assert.equal(s.p.status, "confirming");
+  assert.equal(canCapture(s.p, 1000), false);
+  s = scene(holding(1033, 2200, [0.15, 0, 0]), { hits: [], hasVerticalPlane: false }, s);
+  assert.equal(s.p.status, "ready");
+  assert.equal(s.p.distance, null);
+  assert.equal(canCapture(s.p, 2200), true);
+});
+
+test("сцена: телефон неподвижен, стена пропала — зелёный сохраняется", () => {
   let s = scene(holding(0, 1000));
   assert.equal(s.p.status, "ready");
-  s = scene(holding(1033, 1100), { hits: [] }, s);
-  assert.notEqual(s.p.status, "ready");
-  assert.equal(canCapture(s.p, 1100), false);
-  s = scene(holding(1133, 2000), { hits: [] }, s);
-  assert.equal(s.p.status, "searching");
-  assert.equal(canCapture(s.p, 2000), false);
+  s = scene(holding(1033, 2000), { hits: [] }, s);
+  assert.equal(s.p.status, "ready");
+  assert.equal(canCapture(s.p, 2000), true);
 });
