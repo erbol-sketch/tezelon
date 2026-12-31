@@ -162,6 +162,11 @@ const CODE: Record<string, MessageKey> = {
   TOPUP_NOT_PENDING: "error.topUpClosed",
   TEST_TOPUP_DISABLED: "error.testTopUpOff",
   WALLET_LIMIT: "error.walletLimit",
+  REPORT_OWN_ADVERTISEMENT: "error.reportOwn",
+  REPORT_DUPLICATE: "error.reportDuplicate",
+  REPORT_RATE_LIMITED: "error.reportTooMany",
+  REPORT_COMMENT_REQUIRED: "reportForm.explain",
+  REPORT_ALREADY_DECIDED: "error.reportDecided",
   UNKNOWN: "error.loadTitle",
 };
 

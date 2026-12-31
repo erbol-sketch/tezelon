@@ -3,6 +3,7 @@
  * те же, что использует сайт (frontend/src/services/admin.service.ts). Права окончательно проверяет backend.
  */
 import type { AdStatus, AdType, Advertisement, SurfaceType, User } from "@/types/domain";
+import type { AnyReportReason, ReportStatus } from "@/i18n/shared/report";
 import { apiFetch } from "./client";
 import type { Paged } from "./services";
 
@@ -64,8 +65,8 @@ export const rejectAdvertisement = async (id: string, reason: string) => {
 
 // ───────────── Жалобы ─────────────
 
-export type ReportStatus = "pending" | "reviewed" | "resolved" | "rejected";
-export type ReportReason = "spam" | "fraud" | "offensive" | "illegal" | "misleading" | "wrong_location" | "other";
+export type { ReportStatus };
+export type ReportReason = AnyReportReason;
 
 export interface Report {
   _id: string;
@@ -74,23 +75,50 @@ export interface Report {
   status: ReportStatus;
   resolutionNote?: string;
   reviewedAt?: string;
+  reviewedBy?: Person | null;
+  advertisementRemoved?: boolean;
   createdAt: string;
-  advertisement: { _id: string; title: string; status: AdStatus; reportsCount?: number } | null;
+  advertisement: {
+    _id: string;
+    title: string;
+    status: AdStatus;
+    type?: AdType;
+    imageUrl?: string;
+    captureImage?: { url: string };
+    reportsCount?: number;
+    user?: Person | null;
+  } | null;
+  /** Автор объявления на момент жалобы */
+  advertisementOwner?: Person | null;
   reportedBy: Person | null;
+}
+
+/** GET /admin/reports/:id — с содержанием объявления, историей и счётчиками жалоб на него. */
+export interface ReportDetails extends Omit<Report, "advertisement"> {
+  advertisement: (NonNullable<Report["advertisement"]> & {
+    description?: string;
+    location?: { _id: string; name: string; address?: string; surfaceType?: string } | null;
+    category?: { _id: string; name: string; slug: string } | null;
+    moderation?: { reason?: string };
+  }) | null;
+  history: { status: ReportStatus; by: Person | null; at: string; note?: string; advertisementRemoved?: boolean }[];
+  advertisementReports: Record<ReportStatus, number>;
 }
 
 export interface ReviewReportInput {
   status: Exclude<ReportStatus, "pending">;
   resolutionNote?: string;
-  /** Снять объявление (если оно активно или на модерации) */
+  /** Только со status=resolved: удалить (снять) объявление, если оно активно или на модерации */
   removeAdvertisement?: boolean;
 }
 
 export const listReports = (page: number, status?: ReportStatus, signal?: AbortSignal) => list<Report>("/admin/reports", page, { status }, signal);
 
+export const getReport = async (id: string, signal?: AbortSignal) => (await apiFetch<ReportDetails>(`/admin/reports/${id}`, { signal })).data;
+
 /** advertisement в ответе — снятое объявление или null, если снимать было нечего. */
 export const reviewReport = async (id: string, input: ReviewReportInput) =>
-  (await apiFetch<{ advertisement: Advertisement | null }>(`/admin/reports/${id}`, { method: "PATCH", body: input })).data;
+  (await apiFetch<{ report: Report; advertisement: Advertisement | null; advertisementAlreadyInactive?: boolean }>(`/admin/reports/${id}`, { method: "PATCH", body: input })).data;
 
 // ───────────── Поверхности ─────────────
 

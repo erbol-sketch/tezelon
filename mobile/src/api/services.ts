@@ -14,6 +14,7 @@ import type {
   UploadResult,
   User,
 } from "@/types/domain";
+import type { ReportReason } from "@/i18n/shared/report";
 import { apiFetch } from "./client";
 
 export interface Paged<T> {
@@ -68,6 +69,10 @@ export const listAdvertisements = async (filters: AdFilters = {}, signal?: Abort
 };
 
 export const getAdvertisement = async (id: string, signal?: AbortSignal) => (await apiFetch<Advertisement>(`/advertisements/${id}`, { signal })).data;
+
+/** POST /reports — жалоба на опубликованное чужое объявление (одна от пользователя). */
+export const createReport = async (input: { advertisementId: string; reason: ReportReason; description?: string }) =>
+  (await apiFetch<{ _id: string; status: string }>("/reports", { method: "POST", body: input })).data;
 
 export const listMyAdvertisements = async (page = 1, status?: Advertisement["status"]): Promise<Paged<Advertisement>> => {
   const r = await apiFetch<Advertisement[]>("/users/me/advertisements", { query: { page, limit: 50, status } });

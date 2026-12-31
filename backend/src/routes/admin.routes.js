@@ -10,6 +10,7 @@ import {
   listReportsValidator,
   listUsersValidator,
   rejectAdvertisementValidator,
+  reportIdValidator,
   reviewReportValidator,
 } from '../validators/advertisement.validator.js';
 import { mongoIdParam, paginationQuery } from '../validators/common.validator.js';
@@ -101,7 +102,7 @@ router.patch('/advertisements/:id/reject', validate(rejectAdvertisementValidator
  *     parameters:
  *       - $ref: '#/components/parameters/Page'
  *       - $ref: '#/components/parameters/Limit'
- *       - { in: query, name: status, schema: { type: string, enum: [pending, reviewed, resolved, rejected] } }
+ *       - { in: query, name: status, schema: { type: string, enum: [pending, reviewed, resolved, rejected] }, description: 'pending = new, reviewed = in review' }
  *       - { in: query, name: advertisementId, schema: { type: string } }
  *     responses:
  *       200: { $ref: '#/components/responses/Success' }
@@ -113,9 +114,25 @@ router.get('/reports', validate(listReportsValidator), admin.listReports);
 /**
  * @openapi
  * /admin/reports/{id}:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Report details (advertisement content, author, reporter, decision history, other reports on the same advertisement)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters: [ { $ref: '#/components/parameters/IdPath' } ]
+ *     responses:
+ *       200: { $ref: '#/components/responses/Success' }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
+ *       403: { $ref: '#/components/responses/Forbidden' }
+ *       404: { $ref: '#/components/responses/NotFound' }
  *   patch:
  *     tags: [Admin]
- *     summary: Review a report; optionally reject the reported advertisement
+ *     summary: Decide on a report; optionally take down the reported advertisement
+ *     description: |
+ *       Transitions: pending → reviewed; pending/reviewed → resolved | rejected. resolved and rejected are final
+ *       (409 REPORT_ALREADY_DECIDED), so a repeated request never takes the advertisement down twice.
+ *       removeAdvertisement is allowed only with status=resolved and uses the regular moderation rejection
+ *       (frees the slot, keeps the advertisement and the report history). If the advertisement is no longer
+ *       pending/active, the decision is saved and advertisementAlreadyInactive=true is returned.
  *     security: [{ bearerAuth: [] }]
  *     parameters: [ { $ref: '#/components/parameters/IdPath' } ]
  *     requestBody:
@@ -127,13 +144,17 @@ router.get('/reports', validate(listReportsValidator), admin.listReports);
  *             required: [status]
  *             properties:
  *               status: { type: string, enum: [reviewed, resolved, rejected] }
- *               resolutionNote: { type: string }
+ *               resolutionNote: { type: string, maxLength: 500 }
  *               removeAdvertisement: { type: boolean }
  *     responses:
  *       200: { $ref: '#/components/responses/Success' }
  *       400: { $ref: '#/components/responses/ValidationError' }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
+ *       403: { $ref: '#/components/responses/Forbidden' }
  *       404: { $ref: '#/components/responses/NotFound' }
+ *       409: { $ref: '#/components/responses/Conflict' }
  */
+router.get('/reports/:id', validate(reportIdValidator), admin.getReport);
 router.patch('/reports/:id', validate(reviewReportValidator), admin.reviewReport);
 
 /**

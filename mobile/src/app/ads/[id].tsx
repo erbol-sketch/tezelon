@@ -1,14 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getAdvertisement } from "@/api/services";
+import { ReportSheet } from "@/components/ReportSheet";
 import { Button, Card, ErrorState, Loading, T } from "@/components/ui";
+import { useAuth } from "@/hooks/useAuth";
 import { useFavorites } from "@/hooks/useFavorites";
 import { useQuery } from "@/hooks/useQuery";
 import { WEB_URL } from "@/lib/config";
 import { categoryName, placeName, rejectReason, useI18n } from "@/i18n";
+import { reportAvailability } from "@/i18n/shared/report";
 import { daysLeft } from "@/lib/format";
 import { radius, themed, useTheme } from "@/theme";
 
@@ -21,6 +25,10 @@ export default function AdDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { isFavorite, toggle } = useFavorites();
+  const { user } = useAuth();
+  const [reporting, setReporting] = useState(false);
+  // Жалоба отправлена на это объявление в текущем открытии экрана
+  const [reportedId, setReportedId] = useState<string | null>(null);
   const ad = useQuery(id ? `ad:${id}` : null, (signal) => getAdvertisement(id, signal));
 
   if (ad.loading) return <Loading />;
@@ -31,6 +39,9 @@ export default function AdDetailsScreen() {
   const left = daysLeft(a.expiresAt);
   const coords = a.location?.coordinates?.coordinates;
   const author = typeof a.user === "object" ? a.user : null;
+  const canReport = reportAvailability(a, user?._id);
+  const reported = reportedId === a._id;
+  const report = () => (canReport === "signIn" ? router.push("/login") : setReporting(true));
 
   const openRoute = () => {
     if (!coords) return;
@@ -61,6 +72,11 @@ export default function AdDetailsScreen() {
               <Pressable hitSlop={8} accessibilityLabel={fav ? t("ad.favRemove") : t("ad.favAdd")} onPress={() => toggle(a)}>
                 <Ionicons name={fav ? "heart" : "heart-outline"} size={23} color={fav ? colors.danger600 : colors.ink900} />
               </Pressable>
+              {canReport !== "hidden" && !reported && (
+                <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={canReport === "signIn" ? t("reportForm.signIn") : t("reportForm.action")} onPress={report}>
+                  <Ionicons name="flag-outline" size={22} color={colors.ink900} />
+                </Pressable>
+              )}
             </View>
           ),
         }}
@@ -98,6 +114,17 @@ export default function AdDetailsScreen() {
           {coords && <Button title={t("ad.route")} icon="navigate-outline" variant="secondary" onPress={openRoute} />}
         </View>
       </ScrollView>
+      {reporting && (
+        <ReportSheet
+          advertisementId={a._id}
+          onClose={() => setReporting(false)}
+          onSent={() => {
+            setReporting(false);
+            setReportedId(a._id);
+            Alert.alert(t("reportForm.sent"), t("reportForm.sentText"));
+          }}
+        />
+      )}
     </>
   );
 }

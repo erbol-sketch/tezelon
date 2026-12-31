@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FormMessage } from "@/components/Form";
 import { Button, T } from "@/components/ui";
-import { errorMessage, useI18n } from "@/i18n";
+import { type ErrorContext, errorMessage, useI18n } from "@/i18n";
 import { radius, themed, useTheme } from "@/theme";
 
 interface Props {
@@ -12,6 +12,8 @@ interface Props {
   confirmTitle: string;
   danger?: boolean;
   disabled?: boolean;
+  /** Тексты ошибок: по умолчанию — для действий администратора */
+  errorContext?: ErrorContext;
   /** Закрытие окна после успеха — на стороне экрана. */
   onConfirm: () => Promise<void>;
   onError?: () => void;
@@ -23,7 +25,7 @@ interface Props {
  * Подтверждение действия администратора. Пока запрос выполняется, окно нельзя закрыть или отправить повторно;
  * при ошибке оно остаётся открытым с её текстом.
  */
-export function ConfirmSheet({ title, text, confirmTitle, danger, disabled, onConfirm, onError, onClose, children }: Props) {
+export function ConfirmSheet({ title, text, confirmTitle, danger, disabled, errorContext = "admin", onConfirm, onError, onClose, children }: Props) {
   const { t } = useI18n();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -40,7 +42,7 @@ export function ConfirmSheet({ title, text, confirmTitle, danger, disabled, onCo
     try {
       await onConfirm();
     } catch (e) {
-      setError(errorMessage(e, t, "admin"));
+      setError(errorMessage(e, t, errorContext));
       onError?.();
     }
     running.current = false;

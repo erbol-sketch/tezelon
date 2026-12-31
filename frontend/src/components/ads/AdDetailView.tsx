@@ -10,6 +10,7 @@ import { useI18n } from "@/i18n";
 import { categoryName, placeName, rejectReason } from "@/i18n/shared";
 import { daysLeft } from "@/lib/format";
 import type { Advertisement } from "@/types/domain";
+import { AdActionsMenu } from "./AdActionsMenu";
 import { AdPoster } from "./AdPoster";
 import { FavoriteButton } from "./FavoriteButton";
 import { StatusBadge } from "./StatusBadge";
@@ -47,7 +48,10 @@ export function AdDetailView({ ad }: { ad: Advertisement }) {
         {/* Телефон и планшет: от края до края, сразу под верхней панелью (-mt компенсирует отступ страницы) */}
         <article className="relative -mx-4 -mt-4 min-w-0 overflow-hidden border-b border-ink-200 bg-surface sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-card lg:border lg:shadow-card">
           <AdPoster ad={ad} large priority className="h-[60svh] max-h-[40rem] min-h-72 w-full" />
-          <FavoriteButton adId={ad._id} className="absolute right-3 top-3" />
+          <div className="absolute right-3 top-3 flex items-start gap-2">
+            <AdActionsMenu ad={ad} />
+            <FavoriteButton adId={ad._id} />
+          </div>
           <div className="p-5 sm:p-6">
             <div className="flex flex-wrap gap-2">
               {ad.status !== "active" && <StatusBadge status={ad.status} />}
