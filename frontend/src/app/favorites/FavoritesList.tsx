@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { CardGridSkeleton, EmptyState, ErrorState } from "@/components/ui/States";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useFavorites } from "@/hooks/useFavorites";
+import { useI18n } from "@/i18n";
 import { ApiError } from "@/lib/api/client";
 import { getAdvertisement } from "@/services/advertisements.service";
 import type { Advertisement } from "@/types/domain";
@@ -14,6 +15,7 @@ import type { Advertisement } from "@/types/domain";
  * сами объявления загружаются из GET /advertisements/:id. Снятые с публикации (404) скрываются.
  */
 export function FavoritesList() {
+  const { t } = useI18n();
   const { ids, toggle } = useFavorites();
   const key = ids.length ? `fav:${[...ids].sort().join(",")}` : null;
   const { data, error, loading, reload } = useApiQuery(key, async () => {
@@ -32,9 +34,9 @@ export function FavoritesList() {
     return (
       <EmptyState
         icon="heart"
-        title="Здесь пока пусто"
-        text="Нажмите на сердечко на карточке объявления, чтобы сохранить его в избранное."
-        action={<ButtonLink href="/">Смотреть объявления</ButtonLink>}
+        title={t("map.emptyHere")}
+        text={t("favorites.emptyText")}
+        action={<ButtonLink href="/">{t("favorites.browse")}</ButtonLink>}
       />
     );
   }
@@ -45,9 +47,9 @@ export function FavoritesList() {
     <>
       {data && data.gone.length > 0 && (
         <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-ink-500">
-          {data.gone.length === 1 ? "Одно объявление больше недоступно" : `Недоступно объявлений: ${data.gone.length}`} — срок показа закончился или его сняли.
+          {t("favorites.gone", { n: data.gone.length })}
           <button type="button" onClick={() => data.gone.forEach(toggle)} className="font-semibold text-brand-700 hover:underline">
-            Убрать из избранного
+            {t("ad.favRemove")}
           </button>
         </p>
       )}

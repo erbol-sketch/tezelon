@@ -1,12 +1,16 @@
+"use client";
+
 import type { ReactNode } from "react";
-import { errorMessage } from "@/lib/api/errors";
+import { useI18n } from "@/i18n";
+import { errorMessage } from "@/i18n/shared";
 import { cn } from "@/lib/cn";
 import { Icon, type IconName } from "./Icon";
 
 /** Сетка карточек-скелетонов на время загрузки. */
 export function CardGridSkeleton({ count = 8, className }: { count?: number; className?: string }) {
+  const { t } = useI18n();
   return (
-    <ul className={cn("grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4", className)} aria-busy="true" aria-label="Загрузка">
+    <ul className={cn("grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4", className)} aria-busy="true" aria-label={t("common.loading")}>
       {Array.from({ length: count }, (_, i) => (
         <li key={i} className="overflow-hidden rounded-card border border-ink-200 bg-surface">
           <div className="aspect-[4/3] animate-pulse bg-ink-100" />
@@ -21,7 +25,7 @@ export function CardGridSkeleton({ count = 8, className }: { count?: number; cla
   );
 }
 
-export function EmptyState({ icon = "search", title, text, action }: { icon?: IconName; title: string; text?: string; action?: ReactNode }) {
+export function EmptyState({ icon = "search", title, text, action }: { icon?: IconName; title: ReactNode; text?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center rounded-card border border-dashed border-ink-300 bg-surface px-6 py-12 text-center">
       <span className="grid h-14 w-14 place-items-center rounded-full bg-brand-50 text-brand-700">
@@ -35,16 +39,17 @@ export function EmptyState({ icon = "search", title, text, action }: { icon?: Ic
 }
 
 export function ErrorState({ error, onRetry, className }: { error: unknown; onRetry?: () => void; className?: string }) {
+  const { t } = useI18n();
   return (
     <div role="alert" className={cn("flex flex-col items-center rounded-card border border-danger-600/30 bg-surface px-6 py-10 text-center", className)}>
       <span className="grid h-12 w-12 place-items-center rounded-full bg-danger-50 text-danger-600">
         <Icon name="x" size={24} />
       </span>
-      <p className="mt-3 font-bold">Не удалось загрузить данные</p>
-      <p className="mt-1 max-w-sm text-sm text-ink-500">{errorMessage(error)}</p>
+      <p className="mt-3 font-bold">{t("error.loadTitle")}</p>
+      <p className="mt-1 max-w-sm text-sm text-ink-500">{errorMessage(error, t)}</p>
       {onRetry && (
         <button type="button" onClick={onRetry} className="mt-4 rounded-control border border-ink-200 px-4 py-2 text-sm font-semibold hover:bg-ink-50">
-          Повторить
+          {t("common.retry")}
         </button>
       )}
     </div>

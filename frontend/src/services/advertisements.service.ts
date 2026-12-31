@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api/client";
 import type { PageMeta } from "@/types/api";
 import type { AdType, Advertisement } from "@/types/domain";
+import type { ReportReason } from "@/i18n/shared/report";
 
 export interface AdFilters {
   q?: string;
@@ -25,6 +26,10 @@ export const listAdvertisements = async (filters: AdFilters = {}, init?: Request
 
 /** GET /advertisements/:id — публично активное; владельцу и админу — в любом статусе. */
 export const getAdvertisement = async (id: string, init?: RequestInit) => (await apiFetch<Advertisement>(`/advertisements/${id}`, init)).data;
+
+/** POST /reports — жалоба на опубликованное чужое объявление (одна от пользователя). */
+export const createReport = async (input: { advertisementId: string; reason: ReportReason; description?: string }) =>
+  (await apiFetch<{ _id: string; status: string }>("/reports", { method: "POST", body: input })).data;
 
 /** GET /users/me/advertisements — объявления текущего пользователя (все статусы или один). */
 export const listMyAdvertisements = async (page = 1, status?: Advertisement["status"]): Promise<Paged<Advertisement>> => {

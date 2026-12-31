@@ -1,20 +1,17 @@
 "use client";
 
 import { useBackendHealth, type BackendStatus as Status } from "@/hooks/useBackendHealth";
+import { useI18n } from "@/i18n";
 
-const LABELS: Record<Status, { text: string; color: string }> = {
-  checking: { text: "Проверка…", color: "bg-gray-400" },
-  online: { text: "Backend доступен", color: "bg-green-500" },
-  degraded: { text: "Backend доступен, база данных недоступна", color: "bg-yellow-500" },
-  offline: { text: "Backend недоступен", color: "bg-red-500" },
-};
+const COLOR: Record<Status, string> = { checking: "bg-ink-400", online: "bg-brand-500", degraded: "bg-signal-500", offline: "bg-danger-600" };
 
 export default function BackendStatus() {
-  const { text, color } = LABELS[useBackendHealth()];
+  const { t } = useI18n();
+  const status = useBackendHealth();
   return (
-    <p className="flex items-center gap-2 text-sm text-gray-600" role="status">
-      <span className={`inline-block h-2.5 w-2.5 rounded-full ${color}`} aria-hidden />
-      {text}
+    <p className="flex items-center gap-2 text-sm text-ink-500" role="status">
+      <span className={`inline-block h-2.5 w-2.5 rounded-full ${COLOR[status]}`} aria-hidden />
+      {t(`health.${status}`)}
     </p>
   );
 }

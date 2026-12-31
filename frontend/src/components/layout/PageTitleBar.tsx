@@ -4,10 +4,11 @@
  * Его наличие на странице скрывает обычную шапку (globals.css, body:has([data-page-title])) — без JS и мигания.
  * На десктопе не показывается: там остаётся обычная шапка с навигацией.
  */
+import type { ReactNode } from "react";
 import { BackButton } from "@/components/ui/BackButton";
 
 /** backHref — кнопка «Назад» слева (куда вернуться, если истории переходов нет). */
-export function PageTitleBar({ title, backHref }: { title: string; backHref?: string }) {
+export function PageTitleBar({ title, backHref }: { title: ReactNode; backHref?: string }) {
   return (
     <div data-page-title className="lg:hidden">
       <div aria-hidden className="h-[calc(3.5rem+env(safe-area-inset-top))] md:h-[calc(4rem+env(safe-area-inset-top))]" />

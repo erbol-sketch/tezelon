@@ -6,7 +6,8 @@ import { RequireAuth } from "@/components/profile/RequireAuth";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/States";
 import { useAuth } from "@/hooks/useAuth";
-import { errorMessage, validationMessages } from "@/lib/api/errors";
+import { useI18n } from "@/i18n";
+import { errorMessage, fieldErrors } from "@/i18n/shared";
 import { changePassword } from "@/services/users.service";
 import { FIELD } from "../edit/EditProfileForm";
 
@@ -25,6 +26,7 @@ export function SecurityView() {
 }
 
 function PasswordForm() {
+  const { t } = useI18n();
   const { updateUser } = useAuth();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -49,39 +51,40 @@ function PasswordForm() {
     }
   };
 
-  const details = error ? validationMessages(error) : [];
+  const details = error ? fieldErrors(error, t) : [];
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-card border border-ink-200 bg-surface p-4 shadow-card sm:p-6">
-      <h2 className="text-lg font-extrabold">Смена пароля</h2>
+      <h2 className="text-lg font-extrabold">{t("settings.password")}</h2>
       <label className="block text-sm font-semibold">
-        Текущий пароль
+        {t("settings.currentPassword")}
         <input name="currentPassword" type="password" required autoComplete="current-password" className={FIELD} />
       </label>
       <label className="block text-sm font-semibold">
-        Новый пароль
+        {t("settings.newPassword")}
         <input name="newPassword" type="password" required minLength={8} maxLength={128} autoComplete="new-password" className={FIELD} />
-        <span className="mt-1 block text-xs font-medium text-ink-500">Не короче 8 символов, буквы и цифры</span>
+        <span className="mt-1 block text-xs font-medium text-ink-500">{t("auth.passwordHint")}</span>
       </label>
       {error != null && (
-        <Alert>{details.length ? details.join("; ") : errorMessage(error) === "Current password is incorrect" ? "Неверный текущий пароль." : errorMessage(error)}</Alert>
+        <Alert>{details.length ? details.join("; ") : errorMessage(error, t)}</Alert>
       )}
-      {done && <Alert tone="success">Пароль изменён. На других устройствах нужно войти заново.</Alert>}
+      {done && <Alert tone="success">{t("settings.passwordChanged")}</Alert>}
       <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={pending}>
-        {pending ? "Сохраняем…" : "Изменить пароль"}
+        {pending ? t("common.saving") : t("settings.changePassword")}
       </Button>
     </form>
   );
 }
 
 function SignOutEverywhere() {
+  const { t } = useI18n();
   const { logout } = useAuth();
   const router = useRouter();
   const [pending, setPending] = useState(false);
   return (
     <section className="rounded-card border border-ink-200 bg-surface p-4 shadow-card sm:p-6">
-      <h2 className="text-lg font-extrabold">Устройства</h2>
-      <p className="mt-1 text-sm text-ink-500">Выход завершит все сессии, включая эту. Список устройств пока недоступен.</p>
+      <h2 className="text-lg font-extrabold">{t("settings.devices")}</h2>
+      <p className="mt-1 text-sm text-ink-500">{t("settings.devicesText")}</p>
       <Button
         variant="outline"
         className="mt-4 w-full text-danger-600 sm:w-auto"
@@ -92,7 +95,7 @@ function SignOutEverywhere() {
           router.push("/profile");
         }}
       >
-        Выйти на всех устройствах
+        {t("settings.signOutAll")}
       </Button>
     </section>
   );

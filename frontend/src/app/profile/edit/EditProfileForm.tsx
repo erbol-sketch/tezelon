@@ -5,7 +5,8 @@ import { RequireAuth } from "@/components/profile/RequireAuth";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/States";
 import { useAuth } from "@/hooks/useAuth";
-import { errorMessage, validationMessages } from "@/lib/api/errors";
+import { useI18n } from "@/i18n";
+import { errorMessage, fieldErrors } from "@/i18n/shared";
 import { cn } from "@/lib/cn";
 import { updateProfile, type ProfileUpdate } from "@/services/users.service";
 import type { User } from "@/types/domain";
@@ -18,6 +19,7 @@ export function EditProfileForm() {
 }
 
 function Form({ user }: { user: User }) {
+  const { t } = useI18n();
   const { updateUser } = useAuth();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -43,16 +45,16 @@ function Form({ user }: { user: User }) {
     }
   };
 
-  const details = error ? validationMessages(error) : [];
+  const details = error ? fieldErrors(error, t) : [];
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-card border border-ink-200 bg-surface p-4 shadow-card sm:p-6">
       <label className="block text-sm font-semibold">
-        Имя
+        {t("auth.name")}
         <input name="name" defaultValue={user.name} required minLength={2} maxLength={80} autoComplete="name" className={FIELD} />
       </label>
       <label className="block text-sm font-semibold">
-        Телефон
+        {t("common.phone")}
         <input
           name="phone"
           type="tel"
@@ -69,15 +71,15 @@ function Form({ user }: { user: User }) {
         <input value={user.email} disabled className={FIELD} />
       </label>
       <label className="block text-sm font-semibold">
-        Имя пользователя
+        {t("auth.username")}
         <input value={`@${user.username}`} disabled className={FIELD} />
       </label>
 
-      {error != null && <Alert>{details.length ? details.join("; ") : errorMessage(error)}</Alert>}
-      {saved && <Alert tone="success">Профиль сохранён.</Alert>}
+      {error != null && <Alert>{details.length ? details.join("; ") : errorMessage(error, t)}</Alert>}
+      {saved && <Alert tone="success">{t("profile.saved")}</Alert>}
 
       <Button type="submit" size="lg" className={cn("w-full sm:w-auto")} disabled={pending}>
-        {pending ? "Сохраняем…" : "Сохранить"}
+        {pending ? t("common.saving") : t("common.save")}
       </Button>
     </form>
   );

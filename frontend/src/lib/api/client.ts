@@ -58,7 +58,7 @@ export async function apiFetch<T>(path: string, { query, body, anonymous, header
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "Сервер недоступен. Проверьте подключение и попробуйте ещё раз.");
+    throw new ApiError(0, "Network request failed", "NETWORK");
   }
 
   let parsed: ApiSuccess<T> | ApiFailure | null = null;

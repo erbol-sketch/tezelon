@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/States";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useAuth } from "@/hooks/useAuth";
+import { useI18n } from "@/i18n";
 import { getAdvertisement } from "@/services/advertisements.service";
 
 /**
@@ -12,6 +13,7 @@ import { getAdvertisement } from "@/services/advertisements.service";
  * Если пользователь вошёл, повторяем запрос с токеном: автор и администратор видят его в любом статусе.
  */
 export function OwnerAdFallback({ id }: { id: string }) {
+  const { t } = useI18n();
   const { status, user } = useAuth();
   const { data, loading } = useApiQuery(status === "authenticated" ? `ad:${id}:${user?._id}` : null, () => getAdvertisement(id));
 
@@ -20,9 +22,9 @@ export function OwnerAdFallback({ id }: { id: string }) {
   return (
     <EmptyState
       icon="pin"
-      title="Объявление не найдено"
-      text="Возможно, его уже сняли с поверхности или срок показа закончился."
-      action={<ButtonLink href="/">К объявлениям</ButtonLink>}
+      title={t("ad.notFound")}
+      text={t("ad.notFoundText")}
+      action={<ButtonLink href="/">{t("ad.toAds")}</ButtonLink>}
     />
   );
 }

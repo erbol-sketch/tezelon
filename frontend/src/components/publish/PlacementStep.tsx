@@ -5,13 +5,15 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Alert } from "@/components/ui/States";
+import { InsufficientFundsNotice } from "@/components/wallet/WalletParts";
+import { useI18n } from "@/i18n";
 import { ApiError } from "@/lib/api/client";
-import { errorMessage, presenceReasons } from "@/lib/api/errors";
+import { errorMessage, isPublicationExpired, LocalizedError, type MessageKey, presenceReasons } from "@/i18n/shared";
+import { insufficientFunds } from "@/i18n/shared/wallet";
 import { CameraError, frameToJpeg, openRearCamera } from "@/lib/camera";
 import { cn } from "@/lib/cn";
 import { GROUP_MAX_GPS_ACCURACY_METERS } from "@/lib/config";
-import { AD_TYPE_LABEL } from "@/lib/format";
-import { GeoError, getPosition } from "@/lib/geolocation";
+import { getPosition } from "@/lib/geolocation";
 import { createAdvertisement } from "@/services/advertisements.service";
 import { uploadCapture } from "@/services/publication.service";
 import type { AdType, Advertisement, PublicationSession } from "@/types/domain";
@@ -42,13 +44,17 @@ export function PlacementStep({
   onCreated,
   onBack,
   onRestart,
+  onVerified,
 }: {
   session: PublicationSession;
   draft: AdDraft;
   onCreated: (ad: Advertisement) => void;
   onBack: () => void;
   onRestart: () => void;
+  /** Снимок принят: после пополнения баланса повторяется только отправка, без нового кадра */
+  onVerified?: () => void;
 }) {
+  const { t } = useI18n();
   const [error, setError] = useState<unknown>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [verified, setVerified] = useState(session.status === "verified");
@@ -56,7 +62,7 @@ export function PlacementStep({
 
   // ── Камера: реальное изображение, листовка поверх по центру ──
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState<MessageKey | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraAttempt, setCameraAttempt] = useState(0);
   useEffect(() => {
@@ -74,7 +80,7 @@ export function PlacementStep({
         }
         setCameraError(null);
       },
-      (e: unknown) => active && setCameraError(e instanceof CameraError ? e.message : "Камера недоступна."),
+      (e: unknown) => active && setCameraError(e instanceof CameraError ? e.key : "camera.busy"),
     );
     return () => {
       active = false;
@@ -91,7 +97,7 @@ export function PlacementStep({
     try {
       if (!verified) {
         const video = videoRef.current;
-        if (!video) throw new CameraError("Камера недоступна.");
+        if (!video) throw new CameraError("camera.busy");
         // Кадр — с той же живой камеры, которую видит пользователь
         const image = await frameToJpeg(video);
         // Время — момент кадра; координаты запрашиваются сразу после него (для группы именно эта точка определяет группу)
@@ -104,8 +110,9 @@ export function PlacementStep({
           longitude: pos.coords.longitude,
           accuracy: pos.coords.accuracy,
         });
-        if (result.sessionStatus !== "verified") throw new Error("Снимок не подтвердил присутствие на месте.");
+        if (result.sessionStatus !== "verified") throw new LocalizedError("camera.notVerified");
         setVerified(true);
+        onVerified?.();
       }
       const ad = await createAdvertisement({
         publicationSessionId: session._id,
@@ -122,9 +129,10 @@ export function PlacementStep({
     }
   };
 
-  const reasons = presenceReasons(error);
+  const reasons = presenceReasons(error, t);
+  const funds = insufficientFunds(error);
   const code = error instanceof ApiError ? error.code : undefined;
-  const expired = error instanceof Error && /expired|no longer valid/i.test(error.message);
+  const expired = isPublicationExpired(error);
   const canRestart = expired || code === "GROUP_FULL" || code === "LOCATION_UNAVAILABLE";
   const placing = phase === "placing";
   // Снимок уже принят — повторяем только отправку (например, GROUP_BUSY), без нового кадра
@@ -132,10 +140,9 @@ export function PlacementStep({
 
   return (
     <section className="rounded-card border border-ink-200 bg-surface p-5 shadow-card sm:p-6">
-      <h2 className="mb-1 text-lg font-extrabold">Разместите листовку</h2>
+      <h2 className="mb-1 text-lg font-extrabold">{t("publish.placeTitle")}</h2>
       <p className="mb-4 text-sm text-ink-500">
-        Наведите камеру туда, где хотите видеть объявление, и нажмите «Разместить». Мы сделаем снимок и проверим по GPS, что вы на месте; объявление
-        появится на карте в точке, где вы стоите.
+        {t("publish.placeText")}
       </p>
 
       {/* Живая камера с листовкой по центру */}
@@ -148,35 +155,36 @@ export function PlacementStep({
           onLoadedData={() => setCameraReady(true)}
           className="absolute inset-0 h-full w-full object-cover"
         />
-        {cameraError && <p className="absolute inset-x-4 top-4 rounded-control bg-night/80 p-3 text-center text-sm text-white">{cameraError}</p>}
-        {!cameraError && !cameraReady && <p className="absolute inset-x-4 top-4 text-center text-sm text-white/80">Включаем камеру…</p>}
+        {cameraError && <p className="absolute inset-x-4 top-4 rounded-control bg-night/80 p-3 text-center text-sm text-white">{t(cameraError)}</p>}
+        {!cameraError && !cameraReady && <p className="absolute inset-x-4 top-4 text-center text-sm text-white/80">{t("camera.starting")}</p>}
         <Flyer draft={draft} className="relative w-[52%] max-w-[260px]" />
         {placing && (
           <span className="absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap">
-            <Badge tone="dark">Размещаем…</Badge>
+            <Badge tone="dark">{t("publish.placing")}</Badge>
           </span>
         )}
       </div>
       {cameraError && !verified && (
         <Button variant="outline" size="sm" className="mt-3" onClick={() => setCameraAttempt((n) => n + 1)}>
-          Включить камеру
+          {t("camera.turnOn")}
         </Button>
       )}
 
       <div className="mt-4 space-y-3">
-        {error != null && (
+        {funds && <InsufficientFundsNotice info={funds} from="/publish" />}
+        {error != null && !funds && (
           <Alert>
-            {error instanceof GeoError || error instanceof CameraError ? error.message : errorMessage(error)}
-            {reasons.length > 0 && <span className="mt-1 block">Причина: {reasons.join("; ")}.</span>}
+            {errorMessage(error, t)}
+            {reasons.length > 0 && <span className="mt-1 block">{reasons.join(" ")}</span>}
             {accuracy !== null && reasons.length > 0 && (
               <span className="mt-1 block">
-                Точность при снимке: ±{Math.round(accuracy)} м (нужно не хуже {GROUP_MAX_GPS_ACCURACY_METERS} м для группы).
+                {t("publish.shotAccuracy", { now: Math.round(accuracy), max: GROUP_MAX_GPS_ACCURACY_METERS })}
               </span>
             )}
-            {code === "GROUP_BUSY" && <span className="mt-1 block">Нажмите «Отправить ещё раз».</span>}
+            {code === "GROUP_BUSY" && <span className="mt-1 block">{t("publish.pressSendAgain")}</span>}
             {canRestart && (
               <button type="button" onClick={onRestart} className="mt-1 block font-semibold underline">
-                Начать заново
+                {t("publish.restart")}
               </button>
             )}
           </Alert>
@@ -184,14 +192,14 @@ export function PlacementStep({
 
         <Button size="lg" className="w-full" onClick={() => void submit()} disabled={!canPlace}>
           <Icon name="camera" size={18} />{" "}
-          {placing ? "Размещаем…" : error != null && verified ? "Отправить ещё раз" : error != null ? "Попробовать снова" : "Разместить"}
+          {placing ? t("publish.placing") : error != null && verified ? t("publish.sendAgain") : error != null ? t("common.retry") : t("nav.create")}
         </Button>
         <div className="flex flex-wrap justify-between gap-3 text-sm font-semibold">
           <button type="button" onClick={onBack} disabled={placing} className="text-brand-700 disabled:opacity-50">
-            ← Изменить объявление
+            ← {t("publish.edit")}
           </button>
           <button type="button" onClick={onRestart} disabled={placing} className="text-ink-500 hover:text-ink-900 disabled:opacity-50">
-            Отменить публикацию
+            {t("publish.cancel")}
           </button>
         </div>
       </div>
@@ -201,9 +209,10 @@ export function PlacementStep({
 
 /** Виртуальная листовка: содержимое объявления в пропорциях A4 (бумага — всегда светлая). */
 function Flyer({ draft, className }: { draft: AdDraft; className?: string }) {
+  const { t } = useI18n();
   return (
     <article
-      aria-label="Предпросмотр листовки"
+      aria-label={t("publish.flyerPreview")}
       className={cn(
         "theme-light flex aspect-[210/297] flex-col overflow-hidden rounded-lg bg-surface text-ink-900 shadow-lift ring-1 ring-black/10",
         className,
@@ -211,7 +220,7 @@ function Flyer({ draft, className }: { draft: AdDraft; className?: string }) {
     >
       <div className="flex items-center justify-between gap-2 bg-brand-600 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-white">
         <span className="truncate">{draft.categoryName}</span>
-        <span className="shrink-0 opacity-80">{AD_TYPE_LABEL[draft.type]}</span>
+        <span className="shrink-0 opacity-80">{t(`adType.${draft.type}`)}</span>
       </div>
       {draft.imageUrl && (
         // eslint-disable-next-line @next/next/no-img-element -- локальный object URL, оптимизация next/image не нужна
@@ -220,7 +229,7 @@ function Flyer({ draft, className }: { draft: AdDraft; className?: string }) {
       <div className="flex min-h-0 flex-1 flex-col p-2.5">
         <h3 className="line-clamp-3 text-sm font-extrabold leading-tight sm:text-base">{draft.title}</h3>
         {draft.description && <p className="mt-1 line-clamp-6 min-h-0 overflow-hidden text-[11px] leading-snug text-ink-700">{draft.description}</p>}
-        <p className="mt-auto pt-1.5 text-[10px] font-semibold text-brand-700">TezElon{draft.durationDays ? ` · ${draft.durationDays} дн.` : ""}</p>
+        <p className="mt-auto pt-1.5 text-[10px] font-semibold text-brand-700">TezElon{draft.durationDays ? ` · ${t("common.daysShort", { n: draft.durationDays })}` : ""}</p>
       </div>
     </article>
   );

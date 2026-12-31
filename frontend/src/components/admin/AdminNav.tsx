@@ -3,20 +3,25 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import { useI18n } from "@/i18n";
+import type { MessageKey } from "@/i18n/shared";
 import { cn } from "@/lib/cn";
 
-const ITEMS = [
-  { href: "/admin", label: "Обзор" },
-  { href: "/admin/moderation", label: "Модерация" },
-  { href: "/admin/reports", label: "Жалобы" },
-  { href: "/admin/locations", label: "Поверхности" },
-  { href: "/admin/users", label: "Пользователи" },
-  { href: "/admin/notifications", label: "Рассылка" },
+const ITEMS: { href: string; label: MessageKey }[] = [
+  { href: "/admin", label: "admin.overview" },
+  { href: "/admin/moderation", label: "admin.moderation" },
+  { href: "/admin/reports", label: "admin.reports" },
+  { href: "/admin/locations", label: "admin.locations" },
+  { href: "/admin/users", label: "admin.users" },
+  { href: "/admin/notifications", label: "admin.broadcast" },
+  { href: "/admin/finance", label: "admin.finance" },
+  { href: "/admin/transactions", label: "admin.transactions" },
 ];
 
 function AdminNavView({ pathname }: { pathname: string | null }) {
+  const { t } = useI18n();
   return (
-    <nav aria-label="Разделы администратора" className="flex max-w-full gap-1 overflow-x-auto rounded-control bg-ink-100 p-1 [scrollbar-width:none]">
+    <nav aria-label={t("admin.navLabel")} className="flex max-w-full gap-1 overflow-x-auto rounded-control bg-ink-100 p-1 [scrollbar-width:none]">
       {ITEMS.map((i) => {
         const active = pathname === i.href;
         return (
@@ -31,7 +36,7 @@ function AdminNavView({ pathname }: { pathname: string | null }) {
               active ? "bg-surface text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900",
             )}
           >
-            {i.label}
+            {t(i.label)}
           </Link>
         );
       })}

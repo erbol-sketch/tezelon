@@ -1,7 +1,7 @@
 import { body, query } from 'express-validator';
 import config from '../config/env.js';
 import { AD_STATUSES, AD_TYPES, CAPTURE_METHODS } from '../models/Advertisement.js';
-import { REPORT_REASONS, REPORT_STATUSES } from '../models/Report.js';
+import { REPORT_DESCRIPTION_MAX, REPORT_NOTE_MAX, REPORT_STATUSES, REPORT_SUBMIT_REASONS } from '../models/Report.js';
 import { geoQuery, mongoIdParam, paginationQuery } from './common.validator.js';
 
 const SORT_OPTIONS = ['newest', 'oldest', 'expiring'];
@@ -113,8 +113,15 @@ export const deleteImageValidator = [
 
 export const createReportValidator = [
   body('advertisementId').isMongoId().withMessage('advertisementId must be a valid id'),
-  body('reason').isIn(REPORT_REASONS).withMessage(`reason must be one of: ${REPORT_REASONS.join(', ')}`),
-  body('description').optional().isString().trim().isLength({ max: 1000 }),
+  // Новые жалобы — только с причинами из формы; устаревшие причины остаются лишь в истории
+  body('reason').isIn(REPORT_SUBMIT_REASONS).withMessage(`reason must be one of: ${REPORT_SUBMIT_REASONS.join(', ')}`),
+  body('description')
+    .optional({ values: 'null' })
+    .isString()
+    .withMessage('description must be a string')
+    .trim()
+    .isLength({ max: REPORT_DESCRIPTION_MAX })
+    .withMessage(`description must be at most ${REPORT_DESCRIPTION_MAX} characters`),
 ];
 
 export const listReportsValidator = [
@@ -123,11 +130,20 @@ export const listReportsValidator = [
   query('advertisementId').optional().isMongoId(),
 ];
 
+export const reportIdValidator = [mongoIdParam('id')];
+
 export const reviewReportValidator = [
   mongoIdParam('id'),
-  body('status').isIn(['reviewed', 'resolved', 'rejected']),
-  body('resolutionNote').optional().isString().trim().isLength({ max: 500 }),
-  body('removeAdvertisement').optional().isBoolean().toBoolean(),
+  body('status').isIn(['reviewed', 'resolved', 'rejected']).withMessage('status must be reviewed, resolved or rejected'),
+  body('resolutionNote').optional({ values: 'null' }).isString().trim().isLength({ max: REPORT_NOTE_MAX }),
+  body('removeAdvertisement')
+    .optional()
+    .isBoolean({ strict: true })
+    .withMessage('removeAdvertisement must be a boolean')
+    .toBoolean()
+    // Снять объявление можно только вместе с подтверждением нарушения
+    .custom((remove, { req }) => !remove || req.body.status === 'resolved')
+    .withMessage('removeAdvertisement is allowed only with status "resolved"'),
 ];
 
 export const rejectAdvertisementValidator = [

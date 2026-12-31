@@ -1,7 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/cn";
-import { daysLeft, formatDistance, pluralize } from "@/lib/format";
+import { placeName } from "@/i18n/shared";
+import { daysLeft } from "@/lib/format";
 import type { Advertisement } from "@/types/domain";
 import { AdPoster } from "./AdPoster";
 import { FavoriteButton } from "./FavoriteButton";
@@ -12,6 +16,8 @@ import { FavoriteButton } from "./FavoriteButton";
  * Формат и категория на карточке не показываются — они на странице объявления.
  */
 export function AdCard({ ad, layout = "grid", priority = false }: { ad: Advertisement; layout?: "grid" | "row"; priority?: boolean }) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const days = daysLeft(ad.expiresAt);
   const row = layout === "row";
 
@@ -36,16 +42,16 @@ export function AdCard({ ad, layout = "grid", priority = false }: { ad: Advertis
         {ad.location && (
           <p className="mt-2 flex items-start gap-1 text-xs text-ink-500">
             <Icon name="pin" size={14} className="mt-px shrink-0 text-brand-500" />
-            <span className="line-clamp-1">{ad.location.name}</span>
+            <span className="line-clamp-1">{placeName(t, ad.location.name)}</span>
           </p>
         )}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-xs">
           <span className="line-clamp-1 font-bold text-ink-900">
-            {ad.distanceMeters !== undefined ? formatDistance(ad.distanceMeters) : ad.location?.address}
+            {ad.distanceMeters !== undefined ? i18n.distance(ad.distanceMeters) : ad.location?.address}
           </span>
           {days !== null && (
             <span className="flex shrink-0 items-center gap-1 text-ink-500">
-              <Icon name="clock" size={14} /> {pluralize(days, ["день", "дня", "дней"])}
+              <Icon name="clock" size={14} /> {t("common.days", { n: days })}
             </span>
           )}
         </div>

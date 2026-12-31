@@ -24,6 +24,11 @@ export const listReports = asyncHandler(async (req, res) => {
   ApiResponse.ok(res, items, 'OK', meta);
 });
 
+export const getReport = asyncHandler(async (req, res) => {
+  const report = await moderation.getReport(req.validated.params.id);
+  ApiResponse.ok(res, report);
+});
+
 export const reviewReport = asyncHandler(async (req, res) => {
   const result = await moderation.reviewReport(req.validated.params.id, req.user, req.validated.body);
   ApiResponse.ok(res, result, 'Report updated');

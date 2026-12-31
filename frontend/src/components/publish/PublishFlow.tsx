@@ -1,42 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { StatusBadge } from "@/components/ads/StatusBadge";
 import { AuthForm } from "@/components/auth/AuthForm";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Alert, ErrorState } from "@/components/ui/States";
+import { BalancePill, InsufficientFundsNotice, useWallet } from "@/components/wallet/WalletParts";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useAuth } from "@/hooks/useAuth";
-import { errorMessage, validationMessages } from "@/lib/api/errors";
-import { categoryLabel } from "@/lib/categoryStyle";
+import { useI18n } from "@/i18n";
+import { categoryName, errorMessage, fieldErrors, isPublicationExpired, LocalizedError, type MessageKey, placeName } from "@/i18n/shared";
 import { cn } from "@/lib/cn";
 import { GROUP_MAX_GPS_ACCURACY_METERS, GROUP_RADIUS_METERS } from "@/lib/config";
-import { AD_TYPE_LABEL, SURFACE_TYPE_LABEL, formatDistance } from "@/lib/format";
-import { GeoError, getPosition } from "@/lib/geolocation";
+import { AD_TYPES } from "@/lib/format";
+import { getPosition } from "@/lib/geolocation";
 import { getCategories } from "@/services/categories.service";
 import { getLocation, listNearbyGroups } from "@/services/locations.service";
 import { cancelPublication, startPublication, uploadContent } from "@/services/publication.service";
+import { getWallet } from "@/services/wallet.service";
 import type { AdType, Advertisement, Location, PublicationSession } from "@/types/domain";
 import { PlacementStep, type AdDraft } from "./PlacementStep";
+import { type DraftFields, type PublishPlace, type PublishStep, readPublishMemory, rememberDraftFields, writePublishMemory } from "./publishMemory";
 
-type Step = "place" | "details" | "placement" | "done";
-const STEPS: Array<{ id: Step; label: string }> = [
-  { id: "place", label: "Место" },
-  { id: "details", label: "Объявление" },
-  { id: "placement", label: "Размещение" },
-  { id: "done", label: "Модерация" },
+type Step = PublishStep;
+const STEPS: Array<{ id: Step; label: MessageKey }> = [
+  { id: "place", label: "ad.place" },
+  { id: "details", label: "title.ad" },
+  { id: "placement", label: "publish.stepPlacement" },
+  { id: "done", label: "publish.stepModeration" },
 ];
-const TYPES = Object.keys(AD_TYPE_LABEL) as AdType[];
-const NEEDS_IMAGE: AdType[] = ["photo", "graffiti"];
+const NEEDS_IMAGE: AdType[] = ["photo"];
 const MAX_UPLOAD = 5 * 1024 * 1024;
 const FIELD = "h-11 w-full rounded-control border border-ink-200 bg-surface px-3 text-sm focus:border-brand-500 focus:outline-none";
 
 /** Куда публикуем: группа (по местоположению, без locationId) или одобренная поверхность (старый сценарий). */
-type Place = { kind: "group"; title: string } | { kind: "surface"; location: Location };
+type Place = PublishPlace;
 
+const noSubscription = () => () => {};
 const occupied = (g: Location) => g.occupiedSlots ?? g.activeAdvertisementsCount ?? 0;
 const isFull = (g: Location) => occupied(g) >= g.maxAdvertisements;
 
@@ -49,25 +52,38 @@ const isFull = (g: Location) => occupied(g) >= g.maxAdvertisements;
  * Группу (присоединение или создание) выбирает backend по точке проверенного снимка.
  */
 export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string }) {
-  const { status } = useAuth();
-  const [step, setStep] = useState<Step>("place");
-  const [place, setPlace] = useState<Place | null>(null);
-  const [session, setSession] = useState<PublicationSession | null>(null);
-  const [draft, setDraft] = useState<AdDraft | null>(null);
-  const [created, setCreated] = useState<Advertisement | null>(null);
+  const { t } = useI18n();
+  // Блок приходит потоком и оживает, когда вход уже восстановлен: первый рендер должен совпасть с разметкой сервера
+  const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
+  const auth = useAuth();
+  const status = hydrated ? auth.status : "anonymous";
+  const userId = auth.user?._id;
+  // Возврат со страницы пополнения: тот же шаг и те же данные (память вкладки, только для этого пользователя)
+  const [saved] = useState(() => readPublishMemory(userId));
+  const [step, setStep] = useState<Step>(saved?.step ?? "place");
+  const [place, setPlace] = useState<Place | null>(saved?.place ?? null);
+  const [session, setSession] = useState<PublicationSession | null>(saved?.session ?? null);
+  const [draft, setDraft] = useState<AdDraft | null>(saved?.draft ?? null);
+  const [created, setCreated] = useState<Advertisement | null>(saved?.created ?? null);
+  const wallet = useWallet();
+  useEffect(() => {
+    if (!userId) return;
+    writePublishMemory(step === "done" || step === "place" ? null : { userId, step, place, session, draft, created });
+  }, [userId, step, place, session, draft, created]);
 
   if (status === "loading") return <div className="h-64 animate-pulse rounded-card bg-ink-100" aria-busy="true" />;
   if (status === "anonymous") {
     return (
       <div className="mx-auto max-w-md rounded-card border border-ink-200 bg-surface p-5 shadow-card sm:p-8">
-        <h2 className="mb-1 text-lg font-extrabold">Войдите, чтобы разместить объявление</h2>
-        <p className="mb-5 text-sm text-ink-500">Публиковать могут только зарегистрированные пользователи.</p>
+        <h2 className="mb-1 text-lg font-extrabold">{t("publish.signInTitle")}</h2>
+        <p className="mb-5 text-sm text-ink-500">{t("publish.onlyUsers")}</p>
         <AuthForm />
       </div>
     );
   }
 
   const restart = () => {
+    writePublishMemory(null);
     setStep("place");
     setPlace(null);
     setSession(null);
@@ -81,13 +97,16 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
 
   return (
     <div className="space-y-5">
-      <ol className="grid grid-cols-4 gap-2" aria-label="Шаги публикации">
+      <div className="flex justify-end">
+        <BalancePill balance={wallet.data?.balance} from="/publish" />
+      </div>
+      <ol className="grid grid-cols-4 gap-2" aria-label={t("publish.stepsLabel")}>
         {STEPS.map((s, i) => {
           const current = STEPS.findIndex((x) => x.id === step);
           return (
             <li key={s.id} aria-current={i === current ? "step" : undefined} className="text-center">
               <div className={cn("h-1.5 rounded-full", i <= current ? "bg-brand-600" : "bg-ink-200")} />
-              <span className={cn("mt-1.5 block text-[11px] font-semibold sm:text-xs", i === current ? "text-brand-700" : "text-ink-500")}>{s.label}</span>
+              <span className={cn("mt-1.5 block text-[11px] font-semibold sm:text-xs", i === current ? "text-brand-700" : "text-ink-500")}>{t(s.label)}</span>
             </li>
           );
         })}
@@ -108,6 +127,8 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
           place={place}
           session={session}
           initial={draft}
+          fields={draft ? undefined : readPublishMemory(userId)?.fields}
+          onFields={(f) => userId && rememberDraftFields(userId, f)}
           onNext={(d) => {
             setDraft(d);
             setStep("placement");
@@ -123,6 +144,7 @@ export function PublishFlow({ initialSurfaceId }: { initialSurfaceId?: string })
             setCreated(ad);
             setStep("done");
           }}
+          onVerified={() => setSession((s) => (s ? { ...s, status: "verified" } : s))}
           onBack={() => setStep("details")}
           onRestart={() => void cancelAndRestart()}
         />
@@ -145,6 +167,8 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 type Located = { state: "locating" } | { state: "ready"; pos: GeolocationPosition } | { state: "error"; error: unknown };
 
 function PlaceStep({ initialSurfaceId, onStarted }: { initialSurfaceId?: string; onStarted: (place: Place, s: PublicationSession) => void }) {
+  const i18n = useI18n();
+  const { t } = i18n;
   // Местоположение запрашивается сразу при открытии; «Обновить» повторяет запрос
   const [attempt, setAttempt] = useState(0);
   const [located, setLocated] = useState<Located>({ state: "locating" });
@@ -191,44 +215,44 @@ function PlaceStep({ initialSurfaceId, onStarted }: { initialSurfaceId?: string;
   return (
     <>
       {presetSurface && (
-        <Card title="Поверхность с карты">
+        <Card title={t("publish.presetTitle")}>
           <div className="flex flex-wrap items-center gap-3">
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-bold">{presetSurface.name}</span>
+              <span className="block truncate font-bold">{placeName(t, presetSurface.name)}</span>
               <span className="block truncate text-xs text-ink-500">
-                {SURFACE_TYPE_LABEL[presetSurface.surfaceType]} · {presetSurface.address ?? "—"} · свободно {Math.max(0, presetSurface.availableSlots ?? 0)}
+                {t(`surface.${presetSurface.surfaceType}`)} · {presetSurface.address ?? "—"} · {t("publish.presetFree", { n: Math.max(0, presetSurface.availableSlots ?? 0) })}
               </span>
             </span>
             <Button size="sm" onClick={() => void start("surface", { kind: "surface", location: presetSurface }, presetSurface._id)} disabled={starting !== null || (presetSurface.availableSlots ?? 0) <= 0}>
-              {starting === "surface" ? "Открываем…" : "Выбрать"}
+              {starting === "surface" ? t("publish.opening") : t("publish.choose")}
             </Button>
           </div>
         </Card>
       )}
 
-      <Card title="Группа объявлений рядом с вами">
+      <Card title={t("publish.groupTitle")}>
         <p className="mb-4 text-sm text-ink-500">
-          Объявления в одном месте собираются в группу — до 20 объявлений в радиусе {GROUP_RADIUS_METERS} м. Публиковать можно только находясь на месте.
+          {t("publish.groupText", { radius: GROUP_RADIUS_METERS })}
         </p>
-        {preset.data?.kind === "group" && <div className="mb-4"><Alert tone="info">Публикация в группу идёт по вашему текущему местоположению.</Alert></div>}
+        {preset.data?.kind === "group" && <div className="mb-4"><Alert tone="info">{t("publish.groupByLocation")}</Alert></div>}
 
         {/* Местоположение */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control bg-ink-50 px-3 py-2.5 text-sm">
           <span className="flex items-center gap-2">
             <Icon name="crosshair" size={18} className="text-brand-700" />
-            {located.state === "locating" && "Определяем местоположение…"}
-            {located.state === "ready" && <>Местоположение определено, точность ±{Math.round(located.pos.coords.accuracy)} м</>}
-            {located.state === "error" && "Местоположение не определено"}
+            {located.state === "locating" && t("gps.searching")}
+            {located.state === "ready" && t("publish.located", { n: Math.round(located.pos.coords.accuracy) })}
+            {located.state === "error" && t("publish.notLocated")}
           </span>
           <Button variant="outline" size="sm" onClick={relocate} disabled={located.state === "locating"}>
-            Обновить
+            {t("common.refresh")}
           </Button>
         </div>
-        {located.state === "error" && <Alert>{located.error instanceof GeoError ? located.error.message : errorMessage(located.error)}</Alert>}
+        {located.state === "error" && <Alert>{errorMessage(located.error, t)}</Alert>}
         {lowAccuracy && (
           <div className="mb-4">
             <Alert tone="info">
-              Точность сейчас ±{Math.round(pos!.accuracy)} м, а для группы нужна не хуже {GROUP_MAX_GPS_ACCURACY_METERS} м. Выйдите на открытое место, подождите и нажмите «Обновить» — иначе снимок не примут.
+              {t("publish.lowAccuracy", { now: Math.round(pos!.accuracy), max: GROUP_MAX_GPS_ACCURACY_METERS })}
             </Alert>
           </div>
         )}
@@ -247,10 +271,10 @@ function PlaceStep({ initialSurfaceId, onStarted }: { initialSurfaceId?: string;
                     <li key={g._id} className={cn("rounded-control border p-3", full ? "border-ink-200 bg-ink-50" : "border-brand-200")}>
                       <div className="flex items-center justify-between gap-3">
                         <span className="min-w-0">
-                          <span className="block truncate font-bold">{g.name}</span>
-                          <span className="text-xs text-ink-500">{g.distanceMeters !== undefined ? `${formatDistance(g.distanceMeters)} от вас` : "рядом"}</span>
+                          <span className="block truncate font-bold">{placeName(t, g.name)}</span>
+                          <span className="text-xs text-ink-500">{g.distanceMeters !== undefined ? t("publish.fromYou", { distance: i18n.distance(g.distanceMeters) }) : t("publish.nearby")}</span>
                         </span>
-                        {full ? <Badge>Заполнена</Badge> : <Badge tone="success">Есть места</Badge>}
+                        {full ? <Badge>{t("publish.groupFull")}</Badge> : <Badge tone="success">{t("publish.groupHasRoom")}</Badge>}
                       </div>
                       <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-ink-700">
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink-100">
@@ -266,26 +290,26 @@ function PlaceStep({ initialSurfaceId, onStarted }: { initialSurfaceId?: string;
 
             {available.length > 0 ? (
               <>
-                <Button size="lg" className="w-full" onClick={() => void start("group", { kind: "group", title: "Группа объявлений" })} disabled={starting !== null}>
-                  <Icon name="plus" size={18} /> {starting === "group" ? "Открываем…" : "Присоединиться к группе"}
+                <Button size="lg" className="w-full" onClick={() => void start("group", { kind: "group", title: "place.group" })} disabled={starting !== null}>
+                  <Icon name="plus" size={18} /> {starting === "group" ? t("publish.opening") : t("publish.join")}
                 </Button>
-                <p className="mt-2 text-xs text-ink-500">Группа определяется по точке снимка: объявление попадёт в ближайшую группу со свободным местом.</p>
+                <p className="mt-2 text-xs text-ink-500">{t("publish.joinHint")}</p>
               </>
             ) : list.length > 0 ? (
-              <Alert>Все группы рядом заполнены (20 из 20). Новую группу ближе {GROUP_RADIUS_METERS} м к существующей создать нельзя — попробуйте позже или в другом месте.</Alert>
+              <Alert>{t("publish.allFull", { radius: GROUP_RADIUS_METERS })}</Alert>
             ) : (
               <>
-                <p className="mb-3 text-sm text-ink-700">В радиусе {GROUP_RADIUS_METERS} м групп нет — вы можете создать новую здесь.</p>
-                <Button size="lg" className="w-full" onClick={() => void start("group", { kind: "group", title: "Новая группа объявлений" })} disabled={starting !== null}>
-                  <Icon name="plus" size={18} /> {starting === "group" ? "Открываем…" : "Создать новую группу здесь"}
+                <p className="mb-3 text-sm text-ink-700">{t("publish.noGroups", { radius: GROUP_RADIUS_METERS })}</p>
+                <Button size="lg" className="w-full" onClick={() => void start("group", { kind: "group", title: "publish.newGroup" })} disabled={starting !== null}>
+                  <Icon name="plus" size={18} /> {starting === "group" ? t("publish.opening") : t("publish.createGroup")}
                 </Button>
               </>
             )}
           </>
         )}
-        {error != null && <div className="mt-4"><Alert>{errorMessage(error)}</Alert></div>}
+        {error != null && <div className="mt-4"><Alert>{errorMessage(error, t)}</Alert></div>}
         <p className="mt-4 text-xs text-ink-500">
-          Нет нужного места? <Link href="/map" className="font-semibold text-brand-700">Посмотрите карту</Link>
+          {t("publish.noPlace")} <Link href="/map" className="font-semibold text-brand-700">{t("publish.seeMap")}</Link>
         </p>
       </Card>
     </>
@@ -297,17 +321,26 @@ function DetailsStep({
   place,
   session,
   initial,
+  fields,
+  onFields,
   onNext,
   onRestart,
 }: {
   place: Place;
   session: PublicationSession;
   initial: AdDraft | null;
+  /** Несохранённые поля формы (возврат со страницы пополнения) */
+  fields?: DraftFields;
+  onFields: (fields: DraftFields) => void;
   onNext: (draft: AdDraft) => void;
   onRestart: () => void;
 }) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const categories = useApiQuery("categories", getCategories);
-  const [type, setType] = useState<AdType>(initial?.type ?? "virtual_paper");
+  const start = initial ?? fields;
+  const [type, setType] = useState<AdType>(start?.type ?? "virtual_paper");
+  const [funds, setFunds] = useState<{ balance: number; price: number; missing: number } | null>(null);
   // Изображение уже загружено в сессию (при возврате с шага «Размещение» не загружаем повторно)
   const uploaded = useRef<{ url?: string }>(initial?.imageUrl ? { url: initial.imageUrl } : {});
   const [contentUploaded, setContentUploaded] = useState(Boolean(initial?.imageUrl));
@@ -320,10 +353,18 @@ function DetailsStep({
     const file = f.get("image");
     setPending(true);
     setError(null);
+    setFunds(null);
     try {
+      // Без средств на размещение дальше не идём (окончательно проверяет и списывает backend)
+      const w = await getWallet();
+      if (w.chargeEnabled && w.balance < w.publicationPrice) {
+        setFunds({ balance: w.balance, price: w.publicationPrice, missing: w.publicationPrice - w.balance });
+        setPending(false);
+        return;
+      }
       if (NEEDS_IMAGE.includes(type) && !contentUploaded) {
-        if (!(file instanceof File) || file.size === 0) throw new Error("Добавьте изображение объявления.");
-        if (file.size > MAX_UPLOAD) throw new Error("Изображение больше 5 МБ.");
+        if (!(file instanceof File) || file.size === 0) throw new LocalizedError("publish.needImage");
+        if (file.size > MAX_UPLOAD) throw new LocalizedError("publish.tooBig");
         await uploadContent(session._id, file);
         uploaded.current = { url: URL.createObjectURL(file) };
         setContentUploaded(true);
@@ -333,7 +374,7 @@ function DetailsStep({
       onNext({
         type,
         categoryId,
-        categoryName: category ? categoryLabel(category) : "",
+        categoryName: categoryName(t, category),
         title: String(f.get("title")).trim(),
         description: String(f.get("description") ?? "").trim() || undefined,
         durationDays: Number(f.get("durationDays")) || undefined,
@@ -345,74 +386,87 @@ function DetailsStep({
     }
   };
 
-  const details = validationMessages(error);
-  const expired = error instanceof Error && /expired|no longer valid/i.test(error.message);
+  const details = fieldErrors(error, t);
+  const expired = isPublicationExpired(error);
 
   return (
-    <Card title="Заполните объявление">
+    <Card title={t("publish.fillIn")}>
       <Alert tone="info">
-        {place.kind === "group" ? place.title : place.location.name}. Сессия действует до{" "}
-        {new Date(session.expiresAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })} — после заполнения разместите листовку камерой.
+        {t("publish.session", { place: place.kind === "group" ? t(place.title) : placeName(t, place.location.name), time: i18n.time(session.expiresAt) })}
       </Alert>
-      <form onSubmit={onSubmit} className="mt-4 space-y-4">
+      <form
+        onSubmit={onSubmit}
+        onChange={(e) => {
+          const f = new FormData(e.currentTarget);
+          onFields({
+            type: (f.get("type") as AdType | null) ?? type,
+            categoryId: String(f.get("categoryId") ?? "") || undefined,
+            title: String(f.get("title") ?? ""),
+            description: String(f.get("description") ?? ""),
+            durationDays: Number(f.get("durationDays")) || undefined,
+          });
+        }}
+        className="mt-4 space-y-4"
+      >
         <fieldset>
-          <legend className="text-sm font-semibold">Формат</legend>
-          <div className="mt-1 grid grid-cols-3 gap-2">
-            {TYPES.map((t) => (
-              <label key={t} className={cn("cursor-pointer rounded-control border px-3 py-2 text-center text-sm font-semibold", type === t ? "border-brand-600 bg-brand-50 text-brand-700" : "border-ink-200")}>
-                <input type="radio" name="type" value={t} checked={type === t} onChange={() => setType(t)} className="sr-only" />
-                {AD_TYPE_LABEL[t]}
+          <legend className="text-sm font-semibold">{t("ad.format")}</legend>
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            {AD_TYPES.map((v) => (
+              <label key={v} className={cn("cursor-pointer rounded-control border px-3 py-2 text-center text-sm font-semibold", type === v ? "border-brand-600 bg-brand-50 text-brand-700" : "border-ink-200")}>
+                <input type="radio" name="type" value={v} checked={type === v} onChange={() => setType(v)} className="sr-only" />
+                {t(`adType.${v}`)}
               </label>
             ))}
           </div>
         </fieldset>
         {NEEDS_IMAGE.includes(type) && !contentUploaded && (
           <label className="block text-sm font-semibold">
-            Изображение объявления
+            {t("publish.image")}
             <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required className="mt-1 block w-full text-sm file:mr-3 file:rounded-control file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700" />
-            <span className="mt-1 block text-xs font-medium text-ink-500">JPEG, PNG или WebP до 5 МБ — готовый макет или фото</span>
+            <span className="mt-1 block text-xs font-medium text-ink-500">{t("publish.imageHint")}</span>
           </label>
         )}
-        {NEEDS_IMAGE.includes(type) && contentUploaded && <p className="text-sm text-ink-500">Изображение объявления загружено.</p>}
+        {NEEDS_IMAGE.includes(type) && contentUploaded && <p className="text-sm text-ink-500">{t("publish.imageUploaded")}</p>}
         <label className="block text-sm font-semibold">
-          Категория
+          {t("category.one")}
           {/* key: после загрузки категорий defaultValue применяется заново (возврат с шага «Размещение») */}
-          <select key={categories.data ? "ready" : "loading"} name="categoryId" required className={cn(FIELD, "mt-1")} disabled={!categories.data} defaultValue={initial?.categoryId ?? ""}>
-            <option value="" disabled>{categories.loading ? "Загрузка…" : "Выберите категорию"}</option>
+          <select key={categories.data ? "ready" : "loading"} name="categoryId" required className={cn(FIELD, "mt-1")} disabled={!categories.data} defaultValue={start?.categoryId ?? ""}>
+            <option value="" disabled>{categories.loading ? t("common.loading") : t("category.choose")}</option>
             {categories.data?.map((c) => (
-              <option key={c._id} value={c._id}>{categoryLabel(c)}</option>
+              <option key={c._id} value={c._id}>{categoryName(t, c)}</option>
             ))}
           </select>
         </label>
         <label className="block text-sm font-semibold">
-          Заголовок
-          <input name="title" required minLength={3} maxLength={120} defaultValue={initial?.title} className={cn(FIELD, "mt-1")} />
+          {t("bc.title")}
+          <input name="title" required minLength={3} maxLength={120} defaultValue={start?.title} className={cn(FIELD, "mt-1")} />
         </label>
         <label className="block text-sm font-semibold">
-          Описание <span className="font-medium text-ink-500">(необязательно)</span>
-          <textarea name="description" maxLength={2000} rows={4} defaultValue={initial?.description} className="mt-1 w-full rounded-control border border-ink-200 p-3 text-sm focus:border-brand-500 focus:outline-none" />
+          {t("publish.description")} <span className="font-medium text-ink-500">{t("common.optional")}</span>
+          <textarea name="description" maxLength={2000} rows={4} defaultValue={start?.description} className="mt-1 w-full rounded-control border border-ink-200 p-3 text-sm focus:border-brand-500 focus:outline-none" />
         </label>
         <label className="block text-sm font-semibold">
-          Срок показа, дней
-          <input name="durationDays" type="number" min={1} max={30} defaultValue={initial?.durationDays ?? 14} className={cn(FIELD, "mt-1 w-32")} />
+          {t("publish.termDays")}
+          <input name="durationDays" type="number" min={1} max={30} defaultValue={start?.durationDays ?? 14} className={cn(FIELD, "mt-1 w-32")} />
         </label>
 
         {error != null && (
           <Alert>
-            {details.length ? details.join("; ") : error instanceof Error && !("status" in error) ? error.message : errorMessage(error)}
+            {details.length ? details.join("; ") : errorMessage(error, t)}
             {expired && (
               <button type="button" onClick={onRestart} className="mt-1 block font-semibold underline">
-                Начать заново
+                {t("publish.restart")}
               </button>
             )}
           </Alert>
         )}
+        {funds && <InsufficientFundsNotice info={funds} from="/publish" />}
         <Button type="submit" size="lg" className="w-full" disabled={pending || !categories.data}>
-          {pending ? "Загружаем…" : "Далее: разместить камерой"}
+          {pending ? t("publish.uploading") : t("publish.nextCamera")}
         </Button>
       </form>
       <button type="button" onClick={onRestart} className="mt-4 text-sm font-semibold text-ink-500 hover:text-ink-900">
-        Отменить публикацию
+        {t("publish.cancel")}
       </button>
       {categories.error != null && <ErrorState error={categories.error} onRetry={categories.reload} className="mt-4" />}
     </Card>
@@ -421,21 +475,22 @@ function DetailsStep({
 
 // ───────────── Шаг 4: статус модерации ─────────────
 function DoneStep({ ad, onAgain }: { ad: Advertisement; onAgain: () => void }) {
+  const { t } = useI18n();
   return (
-    <Card title={ad.status === "active" ? "Объявление опубликовано" : "Объявление отправлено на модерацию"}>
+    <Card title={ad.status === "active" ? t("publish.publishedTitle") : t("publish.sentTitle")}>
       <div className="flex items-center gap-3">
         <StatusBadge status={ad.status} />
         <span className="truncate font-bold">{ad.title}</span>
       </div>
       <p className="mt-3 text-sm text-ink-500">
         {ad.status === "pending"
-          ? "Модератор проверит объявление. После одобрения оно появится на карте; статус виден в профиле."
-          : "Объявление уже на карте."}
+          ? t("publish.sentText")
+          : t("publish.onMapNow")}
       </p>
       <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-        <ButtonLink href={`/ads/${ad._id}`}>Открыть объявление</ButtonLink>
-        <ButtonLink href="/profile" variant="outline">Мои объявления</ButtonLink>
-        <Button variant="ghost" onClick={onAgain}>Разместить ещё</Button>
+        <ButtonLink href={`/ads/${ad._id}`}>{t("publish.openAd")}</ButtonLink>
+        <ButtonLink href="/profile" variant="outline">{t("profile.myAds")}</ButtonLink>
+        <Button variant="ghost" onClick={onAgain}>{t("publish.again")}</Button>
       </div>
     </Card>
   );

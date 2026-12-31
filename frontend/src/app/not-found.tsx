@@ -1,6 +1,7 @@
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { Icon } from "@/components/ui/Icon";
+import { T } from "@/i18n";
 
 export default function NotFound() {
   return (
@@ -8,12 +9,12 @@ export default function NotFound() {
       <span className="grid h-16 w-16 place-items-center rounded-card bg-signal-100 text-signal-ink">
         <Icon name="pin" size={32} />
       </span>
-      <h1 className="mt-6 text-3xl font-extrabold tracking-tight">Здесь ничего не висит</h1>
-      <p className="mt-2 max-w-md text-ink-500">Страница не найдена или объявление уже сняли с поверхности.</p>
+      <h1 className="mt-6 text-3xl font-extrabold tracking-tight"><T k="error.page404" /></h1>
+      <p className="mt-2 max-w-md text-ink-500"><T k="error.page404Text" /></p>
       <div className="mt-6 flex gap-3">
-        <ButtonLink href="/">На главную</ButtonLink>
+        <ButtonLink href="/"><T k="common.toHome" /></ButtonLink>
         <ButtonLink href="/map" variant="outline">
-          Открыть карту
+          <T k="home.openMap" />
         </ButtonLink>
       </div>
     </Container>

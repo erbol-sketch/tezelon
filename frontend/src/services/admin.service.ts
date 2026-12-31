@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api/client";
+import { type AnyReportReason, REPORT_STATUSES, type ReportStatus } from "@/i18n/shared/report";
 import type { Advertisement } from "@/types/domain";
 import type { Paged } from "./advertisements.service";
 
@@ -17,9 +18,10 @@ export interface PendingAdvertisement extends Omit<Advertisement, "user" | "loca
   reportsCount?: number;
 }
 
-export const REPORT_STATUSES = ["pending", "reviewed", "resolved", "rejected"] as const;
-export type ReportStatus = (typeof REPORT_STATUSES)[number];
-export type ReportReason = "spam" | "fraud" | "offensive" | "illegal" | "misleading" | "wrong_location" | "other";
+export { REPORT_STATUSES };
+export type { ReportStatus };
+export type ReportReason = AnyReportReason;
+type Person = { _id: string; username: string; name: string };
 
 export interface Report {
   _id: string;
@@ -28,15 +30,43 @@ export interface Report {
   status: ReportStatus;
   resolutionNote?: string;
   reviewedAt?: string;
+  reviewedBy?: Person | null;
+  /** Объявление удалено (снято) решением по этой жалобе */
+  advertisementRemoved?: boolean;
   createdAt: string;
-  advertisement: { _id: string; title: string; status: Advertisement["status"]; reportsCount?: number } | null;
-  reportedBy: { _id: string; username: string; name: string } | null;
+  advertisement: {
+    _id: string;
+    title: string;
+    status: Advertisement["status"];
+    type?: Advertisement["type"];
+    imageUrl?: string;
+    captureImage?: { url: string };
+    reportsCount?: number;
+    user?: Person | null;
+  } | null;
+  /** Автор объявления на момент жалобы */
+  advertisementOwner?: Person | null;
+  reportedBy: Person | null;
+}
+
+/** GET /admin/reports/:id — с содержанием объявления, историей решений и счётчиками жалоб на него. */
+export interface ReportDetails extends Omit<Report, "advertisement"> {
+  advertisement:
+    | (NonNullable<Report["advertisement"]> & {
+        description?: string;
+        location?: { _id: string; name: string; address?: string; surfaceType?: string } | null;
+        category?: { _id: string; name: string; slug: string } | null;
+        moderation?: { reason?: string };
+      })
+    | null;
+  history: { status: ReportStatus; by: Person | null; at: string; note?: string; advertisementRemoved?: boolean }[];
+  advertisementReports: Record<ReportStatus, number>;
 }
 
 export interface ReviewReportInput {
   status: Exclude<ReportStatus, "pending">;
   resolutionNote?: string;
-  /** Отклонить объявление, на которое пожаловались (если оно на модерации или активно). */
+  /** Только со status=resolved: удалить (снять) объявление, если оно на модерации или активно. */
   removeAdvertisement?: boolean;
 }
 
@@ -60,9 +90,20 @@ export const listReports = async (filters: { status?: ReportStatus; page?: numbe
   return { items: r.data, meta: r.meta };
 };
 
-/** PATCH /admin/reports/:id — статус жалобы, комментарий (до 500), при необходимости отклонить объявление. */
+/** GET /admin/reports/:id — подробности жалобы. */
+export const getReport = async (id: string) => (await apiFetch<ReportDetails>(`/admin/reports/${id}`)).data;
+
+/**
+ * PATCH /admin/reports/:id — решение: reviewed (на рассмотрение), rejected (отклонить), resolved (подтвердить,
+ * с removeAdvertisement — удалить объявление). Окончательные решения не меняются (409).
+ */
 export const reviewReport = async (id: string, input: ReviewReportInput) =>
-  (await apiFetch<{ report: Report; advertisement: Advertisement | null }>(`/admin/reports/${id}`, { method: "PATCH", body: input })).data;
+  (
+    await apiFetch<{ report: Report; advertisement: Advertisement | null; advertisementAlreadyInactive?: boolean }>(`/admin/reports/${id}`, {
+      method: "PATCH",
+      body: input,
+    })
+  ).data;
 
 /** Количество элементов списка (meta.total) одним лёгким запросом — для сводки. */
 export const countPendingAdvertisements = async () => (await apiFetch<unknown[]>("/admin/advertisements/pending", { query: { limit: 1 } })).meta?.total ?? 0;
