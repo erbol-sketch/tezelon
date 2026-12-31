@@ -241,6 +241,16 @@ const reportPopulate = (query, { detailed = false } = {}) =>
     .populate('reportedBy', 'username name')
     .populate('reviewedBy', 'username name');
 
+/**
+ * Жалобы, созданные до появления истории решений, не содержат history, advertisementOwner
+ * и advertisementRemoved (lean() не подставляет значения по умолчанию) — дополняем их.
+ */
+const normalizeReport = (report) => ({
+  ...report,
+  advertisementOwner: report.advertisementOwner ?? report.advertisement?.user ?? null,
+  advertisementRemoved: report.advertisementRemoved === true,
+});
+
 export const listReports = async ({ status, advertisementId }, pagination) => {
   const filter = {};
   if (status) filter.status = status;
@@ -251,7 +261,7 @@ export const listReports = async ({ status, advertisementId }, pagination) => {
     ).lean(),
     Report.countDocuments(filter),
   ]);
-  return { items, meta: buildPageMeta(pagination, total) };
+  return { items: items.map(normalizeReport), meta: buildPageMeta(pagination, total) };
 };
 
 /** Подробности жалобы: объявление с содержанием, история решений и другие жалобы на то же объявление. */
@@ -267,7 +277,8 @@ export const getReport = async (reportId) => {
     : [];
   const advertisementReports = Object.fromEntries(REPORT_STATUSES.map((s) => [s, 0]));
   for (const { _id, n } of byStatus) advertisementReports[_id] = n;
-  return { ...report, advertisementReports };
+  const history = Array.isArray(report.history) ? report.history : [];
+  return { ...normalizeReport(report), history, advertisementReports };
 };
 
 /**
@@ -332,5 +343,9 @@ export const reviewReport = async (reportId, admin, { status, resolutionNote, re
   }
 
   const report = await Report.findById(reportId).select('-history').lean();
-  return { report, advertisement, advertisementAlreadyInactive: removeAdvertisement && !advertisement };
+  return {
+    report: { ...report, advertisementRemoved: report.advertisementRemoved === true },
+    advertisement,
+    advertisementAlreadyInactive: removeAdvertisement && !advertisement,
+  };
 };

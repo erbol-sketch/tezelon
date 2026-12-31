@@ -370,4 +370,43 @@ describe('Admin report processing', () => {
     expect(res.body.data.report).toMatchObject({ status: 'resolved', advertisementRemoved: false });
     expect((await Advertisement.findById(adId).lean()).status).toBe('active');
   });
+
+  it('supports legacy reports created before the decision history existed', async () => {
+    const { admin, author, reporter, adId } = await setup();
+    // Старая жалоба: записана напрямую, без history, advertisementOwner и advertisementRemoved
+    const now = new Date();
+    const { insertedId } = await Report.collection.insertOne({
+      advertisement: new mongoose.Types.ObjectId(adId),
+      reportedBy: reporter.user._id,
+      reason: 'illegal',
+      description: 'Old report',
+      status: 'reviewed',
+      createdAt: now,
+      updatedAt: now,
+    });
+    const id = String(insertedId);
+    expect((await Report.collection.findOne({ _id: insertedId })).history).toBeUndefined();
+
+    const detail = await api().get(`/api/v1/admin/reports/${id}`).set(auth(admin.token));
+    expect(detail.status).toBe(200);
+    expect(detail.body.data).toMatchObject({ _id: id, reason: 'illegal', status: 'reviewed', history: [], advertisementRemoved: false });
+    expect(detail.body.data.advertisementOwner.username).toBe(author.user.username);
+    expect(detail.body.data.advertisement).toMatchObject({ _id: adId, description: 'Fast and reliable' });
+    expect(detail.body.data.advertisementReports).toEqual({ pending: 0, reviewed: 1, resolved: 0, rejected: 0 });
+
+    const list = await api().get('/api/v1/admin/reports').set(auth(admin.token));
+    expect(list.status).toBe(200);
+    const item = list.body.data.find((r) => r._id === id);
+    expect(item).toMatchObject({ advertisementRemoved: false });
+    expect(item.advertisementOwner.username).toBe(author.user.username);
+
+    // Решение по старой жалобе: история начинается с него, объявление снимается
+    const res = await review(admin.token, id, { status: 'resolved', removeAdvertisement: true });
+    expect(res.status).toBe(200);
+    expect(res.body.data.report).toMatchObject({ status: 'resolved', advertisementRemoved: true });
+    expect(res.body.data.advertisement.status).toBe('rejected');
+    const after = await api().get(`/api/v1/admin/reports/${id}`).set(auth(admin.token));
+    expect(after.body.data.history).toHaveLength(1);
+    expect(after.body.data.history[0]).toMatchObject({ status: 'resolved', advertisementRemoved: true });
+  });
 });
